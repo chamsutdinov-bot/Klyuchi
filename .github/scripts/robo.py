@@ -100,10 +100,37 @@ def activate(B, m, k):
     set_phone(app, num, u)
     return 'ok'
 
+VURL = 'https://ntfy.sh/ugv-33bf84a6f528b327'
+
+def visits(state):
+    # посещения Universal Gym: приложение шлёт в ntfy {v:случайный id устройства}; считаем по дням (Москва)
+    import datetime
+    last = state.get('vt', 0)
+    try: tx = get(VURL+'/json?poll=1&since=12h')
+    except Exception: print('посещения: нет ответа'); return
+    V = rj('list/visits.json', {'all': 0, 'days': {}, 'ids': {}})
+    V.setdefault('ids', {}); n = 0
+    for line in tx.splitlines():
+        try:
+            e = json.loads(line); tm = int(e.get('time', 0))
+            if tm <= last: continue
+            m = json.loads(e.get('message') or '{}'); vid = str(m.get('v', ''))[:24]
+        except Exception: continue
+        day = (datetime.datetime.utcfromtimestamp(tm)+datetime.timedelta(hours=3)).strftime('%Y-%m-%d')
+        d = V['days'].setdefault(day, {'n': 0, 'u': 0}); ids = V['ids'].setdefault(day, [])
+        d['n'] += 1; V['all'] += 1; n += 1
+        h = hashlib.sha256(vid.encode()).hexdigest()[:10]
+        if vid and h not in ids: ids.append(h); d['u'] += 1
+        state['vt'] = max(state.get('vt', 0), tm)
+    for k in sorted(V['ids'])[:-2]: del V['ids'][k]
+    if n: wj('list/visits.json', V)
+    print('посещений новых:', n)
+
 def main():
+    state = rj(STATE, {'done': {}}); done = state.setdefault('done', {})
+    visits(state); wj(STATE, state)
     if not P2 or not KD:
         print('нет секретов ROBO_PASS2 / KD_TOKEN'); return
-    state = rj(STATE, {'done': {}}); done = state.setdefault('done', {})
     for i in [i for i, t in done.items() if NOW-t > 60*DAY]: del done[i]
     tx = get(QURL+'/json?poll=1&since=24h')
     reqs = {}
