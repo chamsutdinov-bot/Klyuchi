@@ -116,15 +116,20 @@ def visits(state):
             if tm <= last: continue
             m = json.loads(e.get('message') or '{}'); vid = str(m.get('v', ''))[:24]
             inst = 1 if m.get('i') else 0
+            gg = m.get('g') if m.get('g') in ('m', 'w') else ''
         except Exception: continue
         day = (datetime.datetime.utcfromtimestamp(tm)+datetime.timedelta(hours=3)).strftime('%Y-%m-%d')
         d = V['days'].setdefault(day, {'n': 0, 'u': 0}); ids = V['ids'].setdefault(day, [])
         d['n'] += 1; V['all'] += 1; n += 1
+        if gg: d[gg] = d.get(gg, 0) + 1; V['all' + gg] = V.get('all' + gg, 0) + 1
         h = hashlib.sha256(vid.encode()).hexdigest()[:10]
         if vid and h not in ids: ids.append(h); d['u'] += 1
         if inst and vid:
             IL = V.setdefault('inst', [])
             if h not in IL: IL.append(h); V['ic'] = len(IL)
+            if gg:
+                IG = V.setdefault('inst' + gg, [])
+                if h not in IG: IG.append(h); V['ic' + gg] = len(IG)
         state['vt'] = max(state.get('vt', 0), tm)
     for k in sorted(V['ids'])[:-2]: del V['ids'][k]
     if n: wj('list/visits.json', V)
