@@ -7,7 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Ключи">
-<meta name="theme-color" content="#0d1020">
+<meta name="theme-color" content="#0a0a0c">
 <title>Ключи</title>
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="apple-touch-icon.png">
@@ -117,6 +117,37 @@ input::placeholder{color:rgba(167,171,195,.6)}
   background:rgba(20,24,44,.94);border:1px solid var(--line);padding:9px 14px;border-radius:12px;font-size:14px;
   opacity:0;transition:opacity .2s;pointer-events:none;white-space:nowrap}
 #toast.on{opacity:1}
+
+/* 30.11.2026: стиль как в новом Universal Gym — чёрный фон, тёмные плитки, малиновый акцент, жирный наклонный шрифт */
+:root{--bg1:#0a0a0c;--bg2:#0a0a0c;--glass2:#1a1a1f;--line:#232329;--txt:#fff;--mut:#9799a8;--gold:#d4566e}
+html{background:#0a0a0c}
+body{background:#0a0a0c;font:italic 800 15px/1.35 -apple-system,"SF Pro Display",system-ui,"Helvetica Neue",Arial,sans-serif;-webkit-font-smoothing:antialiased}
+body::before{display:none}
+.top{background:rgba(10,10,12,.85);border-bottom:1px solid #1d1d22}
+.brand{font-size:18px;letter-spacing:.2px;text-transform:uppercase}
+.brand span{color:#fff}
+.gh{font-style:normal;font-weight:600}.gh.ok{color:#d4566e}
+.icon-btn{border-radius:50%;background:#1a1a1f;border-color:#2a2a31;color:#c9cad4}
+.card{background:#141418;border:1px solid #232329;border-radius:22px;padding:16px;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+.card h2{font-size:13px;color:#9799a8;letter-spacing:.8px;text-transform:uppercase}
+.mut{font-style:normal;font-weight:500}
+.stat{background:#0d0d10;border:1px solid #232329;border-radius:16px;padding:12px}
+.stat div{font-size:26px;font-weight:800}
+.stat small{color:#9799a8;font-size:12px;font-weight:700}
+.stat.g div{color:#fff}.stat.r div{color:#d4566e}
+.statsCard .stat.g{background:#aa3a50;border-color:#d4566e}.statsCard .stat.g div{font-size:34px}.statsCard .stat.g small{color:#f3c9d2}
+input[type=text],input[type=password],input[type=tel]{background:#0d0d10;border-color:#26262d;border-radius:14px;font-style:normal;font-weight:500}
+input:focus{border-color:#d4566e}
+.btn{background:#1a1a1f;border-color:#2a2a31;font-weight:800;font-style:italic;border-radius:14px}
+.btn.gold,.btn.green{background:#d4566e;color:#fff;border-color:#d4566e;box-shadow:none}
+.btn.green{min-height:60px;font-size:18px;border-radius:18px;text-transform:uppercase;letter-spacing:.3px}
+.btn.red{background:#2a1418;color:#ff9db0;border-color:#5a2430}
+.qn{background:rgba(212,86,110,.2);color:#f3c9d2}
+.ov{background:rgba(0,0,0,.6)}
+.actPop,.pop{background:#141418!important;border:1px solid #232329;border-radius:22px}
+.pop a{color:#d4566e}
+#toast{background:#1a1a1f;border-color:#2a2a31}
+#ptr{background:#1a1a1f;border-color:#2a2a31;color:#d4566e}
 </style>
 </head>
 <body>
@@ -167,7 +198,7 @@ input::placeholder{color:rgba(167,171,195,.6)}
 <div id="toast"></div>
 
 <script>
-const APP_VER = '33';
+const APP_VER = '34';
 const OWNER = 'chamsutdinov-bot', REPO = 'klyuchi';
 const LS = 'klyuchi.v3';
 const ALPH = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
