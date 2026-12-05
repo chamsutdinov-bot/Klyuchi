@@ -135,34 +135,9 @@ def visits(state):
     if n: wj('list/visits.json', V)
     print('посещений новых:', n)
 
-TURL = 'https://ntfy.sh/ugt-5d1e8a07c94b3f62'
-
-def trials(state):
-    # 05.12.2026: номера, на которые уже начат пробный период Universal Gym. Приложение шлёт {h: sha256('UGT|APP|номер'), k: ключ устройства, a: 'UG'/'UW'}.
-    # Пишем list/<APP>/t/<h[:2]>.json {h[2:18]: ключ первого устройства} — при переустановке (новый ключ) пробный не даётся.
-    last = state.get('tt', 0)
-    try: tx = get(TURL+'/json?poll=1&since=12h')
-    except Exception: print('пробные: нет ответа'); return
-    files = {}; n = 0
-    for line in tx.splitlines():
-        try:
-            e = json.loads(line); tm = int(e.get('time', 0))
-            if tm <= last: continue
-            m = json.loads(e.get('message') or '{}')
-            h = str(m.get('h', '')); k = str(m.get('k', ''))[:20]; a = m.get('a') if m.get('a') in ('UG', 'UW') else 'UG'
-            if len(h) != 64 or not k: continue
-        except Exception: continue
-        path = 'list/%s/t/%s.json' % (a, h[:2])
-        d = files.get(path)
-        if d is None: d = files[path] = rj(path, {})
-        if h[2:18] not in d: d[h[2:18]] = k; n += 1
-        state['tt'] = max(state.get('tt', 0), tm)
-    for path, d in files.items(): wj(path, d)
-    print('пробных новых номеров:', n)
-
 def main():
     state = rj(STATE, {'done': {}}); done = state.setdefault('done', {})
-    visits(state); trials(state); wj(STATE, state)
+    visits(state); wj(STATE, state)
     if not P2 or not KD:
         print('нет секретов ROBO_PASS2 / KD_TOKEN'); return
     for i in [i for i, t in done.items() if NOW-t > 60*DAY]: del done[i]
