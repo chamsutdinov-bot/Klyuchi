@@ -16,6 +16,9 @@ NOW = int(time.time()*1000)
 # 07.12.2026 15:20: «Приведи друга». Тому, кто привёл, — дни к его подписке: 15 / 45 / 90 за друга с месяцем / полгодом / годом; другу бонусные дни
 RURL = 'https://ntfy.sh/ugr-3232c5bbe1d887ed'   # заявки на участие из приложения {c, ph, pp, nm, a}
 REF_API = 'https://api.github.com/repos/chamsutdinov-bot/klyuchi-data/contents/ref.json'
+BLOG_API = 'https://api.github.com/repos/chamsutdinov-bot/klyuchi-data/contents/blog.json'   # 07.12.2026: блогеры — владелец добавляет в «Ключах»
+BURL = 'https://ntfy.sh/ugb-72e881cec34d88c1'   # регистрация блогера из приложения {c, k, ph, nm, ig}
+PAYB = 50   # блогеру 50 ₽ за каждый оплаченный месяц клиента: 50 / 300 / 600 разом
 BONUS = {'m': 7*DAY, 'h': 30*DAY, 'y': 60*DAY}
 MON = {'m': 1, 'h': 6, 'y': 12}
 REWARD = {'m': 15*DAY, 'h': 45*DAY, 'y': 90*DAY}   # тому, кто привёл
@@ -121,7 +124,7 @@ def extend(B, num, add):
         return True
     return False
 
-def activate(B, m, k, R=None, ops=None):
+def activate(B, m, k, R=None, ops=None, BL=None, bops=None):
     num = re.sub(r'\D', '', str(m['ph']))
     app = k['app']; pl = 'f' if app == 'UP' else (m.get('pl') if m.get('pl') in ('m', 'h', 'y') else 'h')
     T = TERMS[pl]; key = num if app == 'UG' else f'{app}:{num}'
@@ -136,6 +139,12 @@ def activate(B, m, k, R=None, ops=None):
             T += BONUS[pl]   # новый клиент по ссылке друга: бонусные дни
             ext = (R['u'][rc]['ph'], REWARD[pl])   # тому, кто привёл: дни к его подписке (после записи покупки)
             ops.append(('fn', key, {'c': rc, 'pl': pl, 't': NOW, 'd': REWARD[pl]//DAY}))
+    if BL is not None and app in ('UG', 'UW') and pl in MON:
+        if not rec and rc in BL['u'] and BL['u'][rc].get('ph') != num:
+            T += BONUS[pl]   # клиент по ссылке блогера: те же бонусные дни
+            bops.append(('fn', key, {'c': rc, 'pl': pl, 't': NOW, 'n': MON[pl]}))
+        elif rec and key in BL['f'] and not BL['f'][key].get('rt'):
+            bops.append(('fa', key, MON[pl]))   # клиент блогера продлил — ещё начисление
     if not rec:
         u = NOW+T; B[key] = {'k': k['key'], 'u': u, 't': NOW, 'pl': pl}; bump(app)
     elif rec.get('k') == k['key']:
@@ -194,6 +203,8 @@ def apply_ops(R, ops):
     for op in ops:
         if op[0] == 'u': R['u'][op[1]] = op[2]
         elif op[0] == 'fn': R['f'][op[1]] = op[2]
+        elif op[0] == 'fa' and op[1] in R['f']: R['f'][op[1]]['n'] += op[2]
+        elif op[0] == 'um' and op[1] in R['u']: R['u'][op[1]].update(op[2])
 
 def refs_reg(B, R, state, ops):
     # заявки на участие: код = от номера покупки, проверяем годовую подписку
@@ -215,6 +226,47 @@ def refs_reg(B, R, state, ops):
         ops.append(('u', m['c'].upper(), rec)); n += 1
     print('приведи друга, заявок:', n)
 
+def blog_sum(BL, code):
+    acc = act = cnt = 0
+    for f in BL['f'].values():
+        if f.get('c') != code: continue
+        cnt += 1
+        if not f.get('rt'):
+            acc += PAYB*f['n']
+            if f['t']+f['n']*30*DAY > NOW: act += 1
+    paid = BL['p'].get(code, 0)
+    return {'f': cnt, 'a': act, 'acc': acc, 'paid': paid, 'due': max(0, acc-paid)}
+
+def blog_reg(BL, state, bops):
+    # блогер ввёл в приложении номер + ключ от владельца + имя + инстаграм — сохраняем, если ключ верный
+    last = state.get('bt', 0)
+    try: tx = get(BURL+'/json?poll=1&since=24h')
+    except Exception: print('блогеры: нет ответа'); return
+    n = 0
+    for line in tx.splitlines():
+        try:
+            e = json.loads(line); tm = int(e.get('time', 0))
+            if tm <= last: continue
+            m = json.loads(e.get('message') or '{}')
+        except Exception: continue
+        state['bt'] = max(state.get('bt', 0), tm)
+        num = re.sub(r'\D', '', str(m.get('ph', '')))[:15]; c = 'B' + sha('UGB|' + num)[:7].upper()
+        u = BL['u'].get(c)
+        if not u or str(m.get('k', '')).upper() != u.get('k'): continue
+        bops.append(('um', c, {'nm': str(m.get('nm', ''))[:40] or u.get('nm', ''), 'ig': str(m.get('ig', '')).strip().lstrip('@')[:40], 'rg': NOW})); n += 1
+    print('блогеры, регистраций:', n)
+
+def blog_pub(BL):
+    # кабинет блогера: файл по секретному пути (код + ключ), полный отчёт без полных номеров клиентов
+    for code, u in BL['u'].items():
+        if not u.get('k'): continue
+        d = blog_sum(BL, code); d['ok'] = 1; d['h'] = BL['h'].get(code, [])[-24:]
+        d['nm'] = u.get('nm', ''); d['ig'] = u.get('ig', '')
+        d['cl'] = [{'p': '•••' + n[-4:], 'pl': f['pl'], 't': f['t'], 's': 0 if f.get('rt') else PAYB*f['n'], 'r': 1 if f.get('rt') else 0}
+                   for n, f in sorted(BL['f'].items(), key=lambda x: -x[1]['t']) if f.get('c') == code][:200]
+        path = 'list/blog/%s.json' % sha('UGBP|'+code+'|'+u['k'])[:16]
+        if rj(path, None) != d: wj(path, d)
+
 def refs_pub(B, R):
     # публичные файлы личного кабинета: только цифры, без номеров
     for code, u in R['u'].items():
@@ -231,7 +283,10 @@ def main():
     B, Bs = gh_buyers(); B0 = json.dumps(B, sort_keys=True)
     R, Rs = gh_get(REF_API, ref_new())
     for k in ref_new(): R.setdefault(k, {})
-    ops = []
+    BL, BLs = gh_get(BLOG_API, ref_new())
+    for k in ref_new(): BL.setdefault(k, {})
+    ops = []; bops = []
+    blog_reg(BL, state, bops); apply_ops(BL, bops)
     refs_reg(B, R, state, ops); apply_ops(R, ops); n0 = len(ops)
     tx = get(QURL+'/json?poll=1&since=24h')
     reqs = {}
@@ -250,7 +305,7 @@ def main():
         pl = 'f' if k and k['app'] == 'UP' else m.get('pl', 'h')
         if not k or out + 0.01 < PRICE.get(pl, 1990):
             done[inv] = NOW; print('платёж', inv, 'не подходит'); continue
-        nb = len(ops); r = activate(B, m, k, R, ops); apply_ops(R, ops[nb:]); done[inv] = NOW
+        nb = len(ops); bb = len(bops); r = activate(B, m, k, R, ops, BL, bops); apply_ops(R, ops[nb:]); apply_ops(BL, bops[bb:]); done[inv] = NOW
         print('платёж', inv, '→', r)
     if json.dumps(B, sort_keys=True) != B0: gh_put_buyers(B, Bs)
     if ops:
@@ -261,7 +316,16 @@ def main():
                 R, Rs = gh_get(REF_API, ref_new())   # владелец в «Ключах» поменял данные — берём свежие и повторяем
                 for k in ref_new(): R.setdefault(k, {})
                 apply_ops(R, ops)
+    if bops:
+        for t in range(3):
+            try: gh_put(BLOG_API, BL, BLs, 'Блогеры'); break
+            except urllib.error.HTTPError as e:
+                if e.code not in (409, 422) or t == 2: raise
+                BL, BLs = gh_get(BLOG_API, ref_new())
+                for k in ref_new(): BL.setdefault(k, {})
+                apply_ops(BL, bops)
     refs_pub(B, R)
+    blog_pub(BL)
     wj(STATE, state)
 
 main()

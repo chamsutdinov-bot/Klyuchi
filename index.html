@@ -193,7 +193,8 @@ input:focus{border-color:#d4566e}
     <div class="msg" id="mBlk"></div>
   </div>
   <button class="btn green span2" id="actTile">🔑 Активировать ключ</button>
-  <button class="btn span2" id="refTile"><img src="ref-icon.png?v=3" class="rfi" alt=""> Приведи друга</button><!-- 07.12.2026: кто сколько привёл и кому сколько перевести -->
+  <button class="btn span2" id="refTile"><img src="ref-icon.png?v=3" class="rfi" alt=""> Приведи друга</button>
+  <button class="btn span2" id="blogTile">Блогеры</button><!-- 07.12.2026: блогеры — добавить, кому сколько перевести --><!-- 07.12.2026: кто сколько привёл и кому сколько перевести -->
   <div class="span2 ulogo"><img src="ug-logo.png?v=1" alt="Universal Gym"></div><!-- 30.11.2026: логотип UG внизу -->
 </main>
 
@@ -201,7 +202,7 @@ input:focus{border-color:#d4566e}
 <div id="toast"></div>
 
 <script>
-const APP_VER = '42';
+const APP_VER = '44';
 const OWNER = 'chamsutdinov-bot', REPO = 'klyuchi';
 const LS = 'klyuchi.v3';
 const ALPH = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
@@ -600,6 +601,58 @@ function drawRef(){
   $('#pop').innerHTML = h;
 }
 $('#refTile').onclick = openRef;
+
+/* ---------- 07.12.2026: «Блогеры» — klyuchi-data/blog.json, считает робот (robo.py) ----------
+   Владелец добавляет блогера (имя, телефон) → код B + 7 знаков от sha256('UGB|'+телефон). Ссылка universalgym.github.io/?ref=КОД.
+   Блогеру 50 ₽ за каждый оплаченный месяц клиента, разом: месяц 50, полгода 300, год 600. Клиенту бонусные дни, как у друзей.
+   u[код] = {nm, ig, ph, k: ключ для входа (6 знаков), t, rg: когда блогер вошёл}; f[номер клиента] = {c, pl, t, n, rt}; p[код] = выплачено; h[код] = [[дата, сумма]] */
+const PAYB = 50; let BL = null;
+async function shaHex(t){ const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)); return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join(''); }
+function blSum(code){ let acc=0, act=0, cnt=0; const now=Date.now();
+  for (const f of Object.values(BL.f)){ if (f.c!==code) continue; cnt++; if (!f.rt){ acc+=PAYB*f.n; if (f.t+f.n*30*864e5>now) act++; } }
+  const paid = BL.p[code]||0; return { cnt, act, acc, paid, due: Math.max(0, acc-paid) }; }
+async function openBlog(){
+  if (needToken()) return;
+  popup('<h3>Блогеры</h3><div class="mut">Загружаю…</div>');
+  try{ const s = await ghGet('blog.json', DATA); BL = s.data || {}; ['u','f','p','h'].forEach(k=>BL[k]=BL[k]||{}); drawBlog(); }
+  catch(e){ popup(`<h3>Блогеры</h3><div class="mut">${errText(e)}</div><button class="btn sm" onclick="closePop()">Закрыть</button>`); }
+}
+function drawBlog(){
+  const codes = Object.keys(BL.u).sort((a,b)=>blSum(b).due-blSum(a).due);
+  let tot = 0; codes.forEach(c=>tot+=blSum(c).due);
+  let h = `<h3>Блогеры</h3><div class="stat g" style="margin-bottom:10px"><div>${tot.toLocaleString('ru-RU')} ₽</div><small>перевести</small></div>
+    <div class="qi"><div class="qh"><span>Добавить блогера</span></div><input id="blNm" type="text" placeholder="Имя" style="margin:6px 0"><input id="blIg" type="text" placeholder="Instagram (необязательно)" style="margin:0 0 6px"><input id="blPh" type="tel" inputmode="tel" placeholder="Телефон +7 999 123-45-67" style="margin:0 0 8px"><div class="mut" style="font-size:12px;margin:0 0 8px">После добавления появится ключ — отправь его блогеру вместе со ссылкой. Блогер один раз вводит в приложении номер и ключ (План → Блогерам и партнёрам).</div><button class="btn green sm" id="blAdd">Добавить</button></div>`;
+  if (!codes.length) h += '<div class="mut">Пока нет блогеров.</div>';
+  h += codes.map(c=>{ const u=BL.u[c], r=blSum(c); const fr = Object.entries(BL.f).filter(([,f])=>f.c===c);
+    return `<div class="qi"><div class="qh"><span>${(u.nm||'Без имени').replace(/</g,'')}</span><span class="mut">${c}</span></div>
+      <div class="qs">${u.ig?'Instagram: <b>@'+u.ig.replace(/</g,'')+'</b><br>':''}Номер: <b>+${u.ph}</b><br>Ключ для входа: <b data-blkey="${u.k||''}" style="text-decoration:underline;cursor:pointer;letter-spacing:1px">${u.k||'—'}</b> · ${u.rg?'<span style="color:#7fdc9a">вошёл '+fmtD(u.rg)+'</span>':'<span class="mut">ещё не вошёл</span>'}<br>Ссылка: <b data-blcp="${c}" style="text-decoration:underline;cursor:pointer">universalgym.github.io/?ref=${c}</b><br>Привёл: ${r.cnt} · платят сейчас: ${r.act}<br>Начислено ${r.acc} ₽ · выплачено ${r.paid} ₽ · <b>к выплате ${r.due} ₽</b></div>
+      ${r.due?`<div class="qb"><button class="btn gold sm" data-blpay="${c}" style="grid-column:1/-1">✓ Перевёл ${r.due} ₽</button></div>`:''}
+      ${fr.length?`<details style="margin-top:6px"><summary class="mut">Клиенты (${fr.length})</summary>${fr.map(([n,f])=>`<div class="qs" style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin:6px 0"><span>+${n.replace(/^[A-Z]+:/,'')} · ${PLN[f.pl]||f.pl} · ${fmtD(f.t)}${f.rt?' · <b style="color:#ff8f8f">возврат '+fmtD(f.rt)+'</b>':''}</span><button class="btn sm${f.rt?'':' red'}" style="width:auto" data-blref="${n}">${f.rt?'Отменить':'Возврат'}</button></div>`).join('')}</details>`:''}
+      ${(BL.h[c]||[]).length?`<div class="qs">Выплаты: ${BL.h[c].slice(-6).map(x=>fmtD(x[0])+' — '+x[1]+' ₽').join(', ')}</div>`:''}</div>`; }).join('');
+  h += '<div class="mut" style="font-size:12px;margin:8px 0">Клиент оплатил по ссылке блогера — сразу начисляется: 50 ₽ за месяц, 300 ₽ за полгода, 600 ₽ за год (и за продления). Отметь «Возврат», если клиент вернул деньги: сумма за него снимется. У блогера в приложении всё обновится примерно через 5 минут.</div><button class="btn sm" onclick="closePop()">Закрыть</button>';
+  $('#pop').innerHTML = h;
+}
+async function saveBlog(fn, okText){
+  try{ const s = await ghGet('blog.json', DATA); BL = s.data || {}; ['u','f','p','h'].forEach(k=>BL[k]=BL[k]||{});
+    if (fn() === false) return; await ghPut('blog.json', BL, s.sha, DATA); drawBlog(); toast(okText); }
+  catch(e){ toast('✗ '+errText(e).replace(/<[^>]+>/g,'')); }
+}
+$('#pop').addEventListener('click', async e=>{
+  if (e.target.closest('#blAdd')){ const nm=($('#blNm').value||'').trim(); const p=parsePhone($("#blPh").value);
+    if (!nm){ toast('Напиши имя'); return; } if (!p.num){ toast(p.err||'Проверь телефон'); return; }
+    const c = 'B'+(await shaHex('UGB|'+p.num)).slice(0,7).toUpperCase(), ig=($('#blIg').value||'').trim().replace(/^@/,'').slice(0,40);
+    const A='ABCDEFGHJKLMNPQRSTUVWXYZ23456789', rnd=crypto.getRandomValues(new Uint32Array(6)), key=[...rnd].map(x=>A[x%A.length]).join('');
+    saveBlog(()=>{ if (BL.u[c]){ toast('Этот блогер уже есть'); return false; } BL.u[c]={nm:nm.slice(0,40), ig, ph:p.num, k:key, t:Date.now()}; }, '✓ Блогер добавлен. Ключ: '+key); return; }
+  const kk = e.target.closest('[data-blkey]'); if (kk && kk.dataset.blkey){ const t='Ключ для входа в Universal Gym (План → Блогерам и партнёрам): '+kk.dataset.blkey; try{ await navigator.clipboard.writeText(t); toast('Ключ скопирован'); }catch(x){ toast(kk.dataset.blkey); } return; }
+  const cp = e.target.closest('[data-blcp]'); if (cp){ const u='https://universalgym.github.io/?ref='+cp.dataset.blcp; try{ await navigator.clipboard.writeText(u); toast('Ссылка скопирована'); }catch(x){ toast(u); } return; }
+  const pay = e.target.closest('[data-blpay]'), rf = e.target.closest('[data-blref]');
+  if (pay){ const c = pay.dataset.blpay, d = blSum(c).due, u = BL.u[c];
+    ask('Перевёл деньги?', `${d} ₽ на +${u.ph} (${(u.nm||'').replace(/</g,'')}). Сумма уйдёт в «выплачено».`, 'Да, перевёл', 'gold',
+      ()=>{ popup('<div class="mut">Записываю…</div>'); saveBlog(()=>{ const dd = blSum(c).due; BL.p[c]=(BL.p[c]||0)+dd; (BL.h[c]=BL.h[c]||[]).push([Date.now(), dd]); }, '✓ Выплата записана'); }); }
+  if (rf){ const n = rf.dataset.blref; saveBlog(()=>{ const f = BL.f[n]; if (!f) return; if (f.rt) delete f.rt; else f.rt = Date.now(); }, '✓ Записано'); }
+});
+$('#blogTile').onclick = openBlog;
+
 
 /* ---------- boot ---------- */
 ghOk(false); loadStats(); checkUpdate(); loadQ();
