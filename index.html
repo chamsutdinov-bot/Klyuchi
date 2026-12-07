@@ -148,7 +148,7 @@ input:focus{border-color:#d4566e}
 .pop a{color:#d4566e}
 #toast{background:#1a1a1f;border-color:#2a2a31}
 #ptr{background:#1a1a1f;border-color:#2a2a31;color:#d4566e}
-.rfi{width:28px;height:28px;object-fit:contain;vertical-align:middle}.rfi.sm{width:22px;height:22px;margin-top:-3px} .ulogo{display:flex;justify-content:center;padding:28px 0 8px}.ulogo img{width:min(46vw,200px);height:auto;opacity:.95}
+.rfi{width:40px;height:40px;margin:-6px 2px -6px 0;object-fit:contain;vertical-align:middle}.rfi.sm{width:28px;height:28px;margin:-4px 2px 0 0} .ulogo{display:flex;justify-content:center;padding:28px 0 8px}.ulogo img{width:min(46vw,200px);height:auto;opacity:.95}
 </style>
 </head>
 <body>
@@ -193,7 +193,7 @@ input:focus{border-color:#d4566e}
     <div class="msg" id="mBlk"></div>
   </div>
   <button class="btn green span2" id="actTile">🔑 Активировать ключ</button>
-  <button class="btn span2" id="refTile"><img src="ref-icon.png?v=2" class="rfi" alt=""> Приведи друга</button><!-- 07.12.2026: кто сколько привёл и кому сколько перевести -->
+  <button class="btn span2" id="refTile"><img src="ref-icon.png?v=3" class="rfi" alt=""> Приведи друга</button><!-- 07.12.2026: кто сколько привёл и кому сколько перевести -->
   <div class="span2 ulogo"><img src="ug-logo.png?v=1" alt="Universal Gym"></div><!-- 30.11.2026: логотип UG внизу -->
 </main>
 
@@ -201,7 +201,7 @@ input:focus{border-color:#d4566e}
 <div id="toast"></div>
 
 <script>
-const APP_VER = '39';
+const APP_VER = '40';
 const OWNER = 'chamsutdinov-bot', REPO = 'klyuchi';
 const LS = 'klyuchi.v3';
 const ALPH = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
@@ -587,15 +587,15 @@ function refSum(code){
 }
 async function openRef(){
   if (needToken()) return;
-  popup('<h3><img src="ref-icon.png?v=2" class="rfi sm" alt=""> Приведи друга</h3><div class="mut">Загружаю…</div>');
+  popup('<h3><img src="ref-icon.png?v=3" class="rfi sm" alt=""> Приведи друга</h3><div class="mut">Загружаю…</div>');
   try{ const s = await ghGet('ref.json', DATA); RF = s.data || {}; RFsha = s.sha; ['u','f','p','h'].forEach(k=>RF[k]=RF[k]||{}); drawRef(); }
-  catch(e){ popup(`<h3><img src="ref-icon.png?v=2" class="rfi sm" alt=""> Приведи друга</h3><div class="mut">${errText(e)}</div><button class="btn sm" onclick="closePop()">Закрыть</button>`); }
+  catch(e){ popup(`<h3><img src="ref-icon.png?v=3" class="rfi sm" alt=""> Приведи друга</h3><div class="mut">${errText(e)}</div><button class="btn sm" onclick="closePop()">Закрыть</button>`); }
 }
 const PLN = { m:'1 месяц', h:'6 месяцев', y:'1 год' };
 function drawRef(){
   const codes = Object.keys(RF.u).sort((a,b)=>refSum(b).due-refSum(a).due);
   let tot = 0; codes.forEach(c=>tot+=refSum(c).due);
-  let h = `<h3><img src="ref-icon.png?v=2" class="rfi sm" alt=""> Приведи друга</h3><div class="stat g" style="margin-bottom:10px"><div>${tot.toLocaleString('ru-RU')} ₽</div><small>перевести в этом месяце</small></div>`;
+  let h = `<h3><img src="ref-icon.png?v=3" class="rfi sm" alt=""> Приведи друга</h3><div class="stat g" style="margin-bottom:10px"><div>${tot.toLocaleString('ru-RU')} ₽</div><small>перевести в этом месяце</small></div>`;
   if (!codes.length) h += '<div class="mut">Пока никто не подключился. Подключиться может только тот, у кого годовая подписка.</div>';
   h += codes.map(c=>{ const u=RF.u[c], r=refSum(c);
     const fr = Object.entries(RF.f).filter(([,f])=>f.c===c);
