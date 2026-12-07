@@ -203,10 +203,10 @@ def refs_reg(B, R, state, ops):
             m = json.loads(e.get('message') or '{}')
         except Exception: continue
         state['rt'] = max(state.get('rt', 0), tm)
-        num = re.sub(r'\D', '', str(m.get('ph', '')))[:15]; pp = re.sub(r'\D', '', str(m.get('pp', '')))[:15]
+        num = re.sub(r'\D', '', str(m.get('ph', '')))[:15]
         if len(num) < 10 or str(m.get('c', '')).upper() != ref_code(num): continue
         old = R['u'].get(m['c'].upper(), {})
-        rec = {'ph': num, 'pp': pp or num, 'nm': str(m.get('nm', ''))[:40], 't': old.get('t', NOW)}
+        rec = {'ph': num, 'pp': num, 'nm': str(m.get('nm', ''))[:40], 't': old.get('t', NOW)}
         ops.append(('u', m['c'].upper(), rec)); n += 1
     print('приведи друга, заявок:', n)
 

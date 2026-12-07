@@ -148,7 +148,7 @@ input:focus{border-color:#d4566e}
 .pop a{color:#d4566e}
 #toast{background:#1a1a1f;border-color:#2a2a31}
 #ptr{background:#1a1a1f;border-color:#2a2a31;color:#d4566e}
-.ulogo{display:flex;justify-content:center;padding:28px 0 8px}.ulogo img{width:min(46vw,200px);height:auto;opacity:.95}
+.rfi{width:28px;height:28px;object-fit:contain;vertical-align:middle}.rfi.sm{width:22px;height:22px;margin-top:-3px} .ulogo{display:flex;justify-content:center;padding:28px 0 8px}.ulogo img{width:min(46vw,200px);height:auto;opacity:.95}
 </style>
 </head>
 <body>
@@ -193,7 +193,7 @@ input:focus{border-color:#d4566e}
     <div class="msg" id="mBlk"></div>
   </div>
   <button class="btn green span2" id="actTile">🔑 Активировать ключ</button>
-  <button class="btn span2" id="refTile">👥 Приведи друга</button><!-- 07.12.2026: кто сколько привёл и кому сколько перевести -->
+  <button class="btn span2" id="refTile"><img src="ref-icon.png?v=1" class="rfi" alt=""> Приведи друга</button><!-- 07.12.2026: кто сколько привёл и кому сколько перевести -->
   <div class="span2 ulogo"><img src="ug-logo.png?v=1" alt="Universal Gym"></div><!-- 30.11.2026: логотип UG внизу -->
 </main>
 
@@ -201,7 +201,7 @@ input:focus{border-color:#d4566e}
 <div id="toast"></div>
 
 <script>
-const APP_VER = '37';
+const APP_VER = '38';
 const OWNER = 'chamsutdinov-bot', REPO = 'klyuchi';
 const LS = 'klyuchi.v3';
 const ALPH = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
@@ -587,20 +587,20 @@ function refSum(code){
 }
 async function openRef(){
   if (needToken()) return;
-  popup('<h3>👥 Приведи друга</h3><div class="mut">Загружаю…</div>');
+  popup('<h3><img src="ref-icon.png?v=1" class="rfi sm" alt=""> Приведи друга</h3><div class="mut">Загружаю…</div>');
   try{ const s = await ghGet('ref.json', DATA); RF = s.data || {}; RFsha = s.sha; ['u','f','p','h'].forEach(k=>RF[k]=RF[k]||{}); drawRef(); }
-  catch(e){ popup(`<h3>👥 Приведи друга</h3><div class="mut">${errText(e)}</div><button class="btn sm" onclick="closePop()">Закрыть</button>`); }
+  catch(e){ popup(`<h3><img src="ref-icon.png?v=1" class="rfi sm" alt=""> Приведи друга</h3><div class="mut">${errText(e)}</div><button class="btn sm" onclick="closePop()">Закрыть</button>`); }
 }
 const PLN = { m:'1 месяц', h:'6 месяцев', y:'1 год' };
 function drawRef(){
   const codes = Object.keys(RF.u).sort((a,b)=>refSum(b).due-refSum(a).due);
   let tot = 0; codes.forEach(c=>tot+=refSum(c).due);
-  let h = `<h3>👥 Приведи друга</h3><div class="stat g" style="margin-bottom:10px"><div>${tot.toLocaleString('ru-RU')} ₽</div><small>перевести в этом месяце</small></div>`;
+  let h = `<h3><img src="ref-icon.png?v=1" class="rfi sm" alt=""> Приведи друга</h3><div class="stat g" style="margin-bottom:10px"><div>${tot.toLocaleString('ru-RU')} ₽</div><small>перевести в этом месяце</small></div>`;
   if (!codes.length) h += '<div class="mut">Пока никто не подключился. Подключиться может только тот, у кого годовая подписка.</div>';
   h += codes.map(c=>{ const u=RF.u[c], r=refSum(c);
     const fr = Object.entries(RF.f).filter(([,f])=>f.c===c);
     return `<div class="qi"><div class="qh"><span>${u.nm?u.nm.replace(/</g,''):'Без имени'}</span><span class="mut">${c}</span></div>
-      <div class="qs">Выплаты на <b>+${u.pp||u.ph}</b>${u.pp&&u.pp!==u.ph?' · подписка на +'+u.ph:''}<br>Привёл: ${r.cnt} · платят сейчас: ${r.act}<br>Начислено ${r.acc} ₽ · выплачено ${r.paid} ₽ · <b>к выплате ${r.due} ₽</b></div>
+      <div class="qs">Номер подписки и выплат: <b>+${u.ph}</b><br>Привёл: ${r.cnt} · платят сейчас: ${r.act}<br>Начислено ${r.acc} ₽ · выплачено ${r.paid} ₽ · <b>к выплате ${r.due} ₽</b></div>
       ${r.due?`<div class="qb"><button class="btn gold sm" data-rpay="${c}" style="grid-column:1/-1">✓ Перевёл ${r.due} ₽</button></div>`:''}
       ${fr.length?`<details style="margin-top:6px"><summary class="mut">Друзья (${fr.length})</summary>${fr.map(([n,f])=>`<div class="qs" style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin:6px 0"><span>+${n.replace(/^[A-Z]+:/,'')} · ${PLN[f.pl]||f.pl} · ${fmtD(f.t)}${f.rt?' · <b style="color:#ff8f8f">возврат '+fmtD(f.rt)+'</b>':''}</span><button class="btn sm${f.rt?'':' red'}" style="width:auto" data-rref="${n}">${f.rt?'Отменить':'Возврат'}</button></div>`).join('')}</details>`:''}
       ${(RF.h[c]||[]).length?`<div class="qs">Выплаты: ${(RF.h[c]).slice(-6).map(x=>fmtD(x[0])+' — '+x[1]+' ₽').join(', ')}</div>`:''}</div>`; }).join('');
@@ -615,7 +615,7 @@ async function saveRef(fn, okText){
 $('#pop').addEventListener('click', e=>{
   const pay = e.target.closest('[data-rpay]'), rf = e.target.closest('[data-rref]');
   if (pay){ const c = pay.dataset.rpay, d = refSum(c).due, u = RF.u[c];
-    ask('Перевёл деньги?', `${d} ₽ на +${u.pp||u.ph}${u.nm?' ('+u.nm.replace(/</g,'')+')':''}. Сумма уйдёт в «выплачено».`, 'Да, перевёл', 'gold',
+    ask('Перевёл деньги?', `${d} ₽ на +${u.ph}${u.nm?' ('+u.nm.replace(/</g,'')+')':''}. Сумма уйдёт в «выплачено».`, 'Да, перевёл', 'gold',
       ()=>{ popup('<div class="mut">Записываю…</div>'); saveRef(()=>{ const dd = refSum(c).due; RF.p[c]=(RF.p[c]||0)+dd; (RF.h[c]=RF.h[c]||[]).push([Date.now(), dd]); }, '✓ Выплата записана'); }); }
   if (rf){ const n = rf.dataset.rref; saveRef(()=>{ const f = RF.f[n]; if (!f) return; if (f.rt) delete f.rt; else f.rt = Date.now(); }, '✓ Записано'); }
 });
