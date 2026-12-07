@@ -13,7 +13,7 @@ PRICE = {'m': 390, 'h': 1990, 'y': 2990, 'f': 1990}
 ALPH = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ'
 STATE = '.github/robo-state.json'
 NOW = int(time.time()*1000)
-# 07.12.2026: «Приведи друга». Тому, кто привёл, 50 ₽ за каждый оплаченный и прошедший месяц друга; другу бонусные дни
+# 07.12.2026: «Приведи друга». Тому, кто привёл, разом 50 / 300 / 600 ₽ за оплату друга (месяц / полгода / год); другу бонусные дни
 RURL = 'https://ntfy.sh/ugr-3232c5bbe1d887ed'   # заявки на участие из приложения {c, ph, pp, nm, a}
 REF_API = 'https://api.github.com/repos/chamsutdinov-bot/klyuchi-data/contents/ref.json'
 BONUS = {'m': 7*DAY, 'h': 30*DAY, 'y': 60*DAY}
@@ -102,7 +102,7 @@ def ref_sum(R, code):
     for f in R['f'].values():
         if f.get('c') != code: continue
         cnt += 1; end = f.get('rt') or NOW
-        acc += PAYM*min(int((end-f['t'])//M30), f['n'])
+        if not f.get('rt'): acc += PAYM*f['n']   # 07.12.2026: разом — 50 ₽ × оплаченные месяцы (50 / 300 / 600), при возврате не считается
         if not f.get('rt') and f['t']+f['n']*M30 > NOW: act += 1
     paid = R['p'].get(code, 0)
     return {'f': cnt, 'a': act, 'acc': acc, 'paid': paid, 'due': max(0, acc-paid)}
