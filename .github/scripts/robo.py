@@ -13,13 +13,12 @@ PRICE = {'m': 390, 'h': 1990, 'y': 2990, 'f': 1990}
 ALPH = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ'
 STATE = '.github/robo-state.json'
 NOW = int(time.time()*1000)
-# 07.12.2026: «Приведи друга». Тому, кто привёл, разом 50 / 300 / 600 ₽ за оплату друга (месяц / полгода / год); другу бонусные дни
+# 07.12.2026 15:20: «Приведи друга». Тому, кто привёл, — дни к его подписке: 15 / 45 / 90 за друга с месяцем / полгодом / годом; другу бонусные дни
 RURL = 'https://ntfy.sh/ugr-3232c5bbe1d887ed'   # заявки на участие из приложения {c, ph, pp, nm, a}
 REF_API = 'https://api.github.com/repos/chamsutdinov-bot/klyuchi-data/contents/ref.json'
 BONUS = {'m': 7*DAY, 'h': 30*DAY, 'y': 60*DAY}
 MON = {'m': 1, 'h': 6, 'y': 12}
-PAYM = 50
-M30 = 30*DAY
+REWARD = {'m': 15*DAY, 'h': 45*DAY, 'y': 90*DAY}   # тому, кто привёл
 
 def get(url, headers=None):
     req = urllib.request.Request(url, headers=headers or {})
@@ -91,21 +90,15 @@ def ref_new():
     return {'u': {}, 'f': {}, 'p': {}, 'h': {}}
 
 def year_ok(B, num):
-    # участвовать может только тот, у кого активна годовая подписка (Men или Woman) на этот номер
-    for key in (num, 'UW:'+num):
-        r = B.get(key)
-        if r and r.get('u', 0) > NOW and (r.get('pl') == 'y' or (not r.get('pl') and r['u']-r.get('t', NOW) > 200*DAY)): return True
-    return False
+    # 07.12.2026 15:20: участвовать может любой, у кого активна подписка (хотя бы месяц) на этот номер — Men или Woman
+    return any((B.get(k) or {}).get('u', 0) > NOW for k in (num, 'UW:'+num))
 
 def ref_sum(R, code):
-    acc = act = cnt = 0
+    cnt = days = 0
     for f in R['f'].values():
         if f.get('c') != code: continue
-        cnt += 1; end = f.get('rt') or NOW
-        if not f.get('rt'): acc += PAYM*f['n']   # 07.12.2026: разом — 50 ₽ × оплаченные месяцы (50 / 300 / 600), при возврате не считается
-        if not f.get('rt') and f['t']+f['n']*M30 > NOW: act += 1
-    paid = R['p'].get(code, 0)
-    return {'f': cnt, 'a': act, 'acc': acc, 'paid': paid, 'due': max(0, acc-paid)}
+        cnt += 1; days += f.get('d', 0)
+    return {'f': cnt, 'd': days}
 
 def op_state(inv):
     sig = hashlib.md5(f'{LOGIN}:{inv}:{P2}'.encode()).hexdigest()
@@ -115,6 +108,19 @@ def op_state(inv):
     out = re.search(r'<OutSum>([\d.,]+)</OutSum>', x)
     return (int(rc.group(1)) if rc else -1, int(st.group(1)) if st else -1, float(out.group(1).replace(',', '.')) if out else 0.0)
 
+def extend(B, num, add):
+    # добавить дни к активной подписке того, кто привёл (Men или Woman)
+    for key, app in ((num, 'UG'), ('UW:'+num, 'UW')):
+        r = B.get(key)
+        if not (r and r.get('u', 0) > NOW): continue
+        r['u'] += add; k = parse_key(r.get('k'))
+        if k:
+            path, sid, S = shard(k)
+            if sid in S['a']: S['a'][sid] = r['u']; wj(path, S)
+        set_phone(app, num, r['u'])
+        return True
+    return False
+
 def activate(B, m, k, R=None, ops=None):
     num = re.sub(r'\D', '', str(m['ph']))
     app = k['app']; pl = 'f' if app == 'UP' else (m.get('pl') if m.get('pl') in ('m', 'h', 'y') else 'h')
@@ -123,14 +129,13 @@ def activate(B, m, k, R=None, ops=None):
     if sid in S['b']: return 'blocked'
     for n, r in B.items():
         if r.get('k') == k['key'] and n != key: return 'other-owner'
-    rec = B.get(key)
+    rec = B.get(key); ext = None
     rc = str(m.get('rf') or '').upper()
     if R is not None and app in ('UG', 'UW') and pl in MON:
         if not rec and rc in R['u'] and year_ok(B, R['u'][rc].get('ph', '')) and R['u'][rc].get('ph') != num and not any(x.get('ph') == num for x in R['u'].values()):
             T += BONUS[pl]   # новый клиент по ссылке друга: бонусные дни
-            ops.append(('fn', key, {'c': rc, 'pl': pl, 't': NOW, 'n': MON[pl]}))
-        elif rec and key in R['f'] and not R['f'][key].get('rt'):
-            ops.append(('fa', key, MON[pl]))   # друг продлил — ещё месяцы для начислений
+            ext = (R['u'][rc]['ph'], REWARD[pl])   # тому, кто привёл: дни к его подписке (после записи покупки)
+            ops.append(('fn', key, {'c': rc, 'pl': pl, 't': NOW, 'd': REWARD[pl]//DAY}))
     if not rec:
         u = NOW+T; B[key] = {'k': k['key'], 'u': u, 't': NOW, 'pl': pl}; bump(app)
     elif rec.get('k') == k['key']:
@@ -147,6 +152,7 @@ def activate(B, m, k, R=None, ops=None):
         rec.setdefault('old', []).append(rec.get('k')); rec['k'] = k['key']; rec['u'] = u; rec['pl'] = pl
     S['a'][sid] = u; S['m'] = [x for x in S['m'] if x != sid]; wj(path, S)
     set_phone(app, num, u)
+    if ext: extend(B, ext[0], ext[1])
     return 'ok'
 
 VURL = 'https://ntfy.sh/ugv-33bf84a6f528b327'
@@ -188,7 +194,6 @@ def apply_ops(R, ops):
     for op in ops:
         if op[0] == 'u': R['u'][op[1]] = op[2]
         elif op[0] == 'fn': R['f'][op[1]] = op[2]
-        elif op[0] == 'fa' and op[1] in R['f']: R['f'][op[1]]['n'] += op[2]
 
 def refs_reg(B, R, state, ops):
     # заявки на участие: код = от номера покупки, проверяем годовую подписку
@@ -213,7 +218,7 @@ def refs_reg(B, R, state, ops):
 def refs_pub(B, R):
     # публичные файлы личного кабинета: только цифры, без номеров
     for code, u in R['u'].items():
-        d = ref_sum(R, code); d['ok'] = 1 if year_ok(B, u.get('ph', '')) else 0; d['h'] = R['h'].get(code, [])[-24:]
+        d = ref_sum(R, code); d['ok'] = 1 if year_ok(B, u.get('ph', '')) else 0
         path = 'list/ref/%s.json' % sha('UGRP|'+code)[:16]
         if rj(path, None) != d: wj(path, d)
 

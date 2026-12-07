@@ -201,7 +201,7 @@ input:focus{border-color:#d4566e}
 <div id="toast"></div>
 
 <script>
-const APP_VER = '41';
+const APP_VER = '42';
 const OWNER = 'chamsutdinov-bot', REPO = 'klyuchi';
 const LS = 'klyuchi.v3';
 const ALPH = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
@@ -575,50 +575,30 @@ setInterval(()=>{ if(document.visibilityState==='visible') checkUpdate(); }, 600
 
 
 /* ---------- 07.12.2026: «Приведи друга» — данные в klyuchi-data/ref.json, считает робот (robo.py) ----------
-   u[код] = {ph: номер покупки, pp: номер для выплат, nm: имя}; f[номер друга] = {c: код, pl, t: дата оплаты, n: оплачено месяцев, rt: возврат}
-   p[код] = выплачено всего; h[код] = [[дата, сумма]]. Начисление: 50 ₽ за каждый прошедший оплаченный месяц друга */
-const M30 = 30*24*60*60*1000, PAYM = 50;
-let RF = null, RFsha = null;
-function refSum(code){
-  let acc=0, act=0, cnt=0; const now=Date.now();
-  for (const f of Object.values(RF.f)){ if (f.c!==code) continue; cnt++; const end=f.rt||now;
-    if (!f.rt) acc += PAYM*f.n;   /* разом: 50 / 300 / 600 ₽ за оплату друга */ if (!f.rt && f.t+f.n*M30>now) act++; }
-  const paid = RF.p[code]||0; return { cnt, act, acc, paid, due: Math.max(0, acc-paid) };
-}
+   15:20: награда — дни, не деньги. Друг оплатил по ссылке → робот сам добавляет тому, кто привёл, 15 / 45 / 90 дней
+   (друг взял месяц / полгода / год). u[код] = {ph: номер подписки, nm: имя}; f[номер друга] = {c: код, pl, t: дата оплаты, d: дней тому, кто привёл} */
+let RF = null;
+function refSum(code){ let cnt=0, d=0; for (const f of Object.values(RF.f)){ if (f.c!==code) continue; cnt++; d+=f.d||0; } return { cnt, d }; }
 async function openRef(){
   if (needToken()) return;
   popup('<h3><img src="ref-icon.png?v=3" class="rfi sm" alt=""> Приведи друга</h3><div class="mut">Загружаю…</div>');
-  try{ const s = await ghGet('ref.json', DATA); RF = s.data || {}; RFsha = s.sha; ['u','f','p','h'].forEach(k=>RF[k]=RF[k]||{}); drawRef(); }
+  try{ const s = await ghGet('ref.json', DATA); RF = s.data || {}; ['u','f'].forEach(k=>RF[k]=RF[k]||{}); drawRef(); }
   catch(e){ popup(`<h3><img src="ref-icon.png?v=3" class="rfi sm" alt=""> Приведи друга</h3><div class="mut">${errText(e)}</div><button class="btn sm" onclick="closePop()">Закрыть</button>`); }
 }
 const PLN = { m:'1 месяц', h:'6 месяцев', y:'1 год' };
 function drawRef(){
-  const codes = Object.keys(RF.u).sort((a,b)=>refSum(b).due-refSum(a).due);
-  let tot = 0; codes.forEach(c=>tot+=refSum(c).due);
-  let h = `<h3><img src="ref-icon.png?v=3" class="rfi sm" alt=""> Приведи друга</h3><div class="stat g" style="margin-bottom:10px"><div>${tot.toLocaleString('ru-RU')} ₽</div><small>перевести</small></div>`;
-  if (!codes.length) h += '<div class="mut">Пока никто не подключился. Подключиться может только тот, у кого годовая подписка.</div>';
+  const codes = Object.keys(RF.u).sort((a,b)=>refSum(b).cnt-refSum(a).cnt);
+  let tf=0, td=0; codes.forEach(c=>{ const r=refSum(c); tf+=r.cnt; td+=r.d; });
+  let h = `<h3><img src="ref-icon.png?v=3" class="rfi sm" alt=""> Приведи друга</h3><div class="stats" style="margin-bottom:10px;grid-template-columns:repeat(3,1fr)"><div class="stat"><div>${codes.length}</div><small>участников</small></div><div class="stat g"><div>${tf}</div><small>привели друзей</small></div><div class="stat"><div>${td}</div><small>дней выдано</small></div></div>`;
+  if (!codes.length) h += '<div class="mut">Пока никто не подключился. Подключиться может только тот, у кого есть подписка.</div>';
   h += codes.map(c=>{ const u=RF.u[c], r=refSum(c);
     const fr = Object.entries(RF.f).filter(([,f])=>f.c===c);
     return `<div class="qi"><div class="qh"><span>${u.nm?u.nm.replace(/</g,''):'Без имени'}</span><span class="mut">${c}</span></div>
-      <div class="qs">Номер подписки и выплат: <b>+${u.ph}</b><br>Привёл: ${r.cnt} · платят сейчас: ${r.act}<br>Начислено ${r.acc} ₽ · выплачено ${r.paid} ₽ · <b>к выплате ${r.due} ₽</b></div>
-      ${r.due?`<div class="qb"><button class="btn gold sm" data-rpay="${c}" style="grid-column:1/-1">✓ Перевёл ${r.due} ₽</button></div>`:''}
-      ${fr.length?`<details style="margin-top:6px"><summary class="mut">Друзья (${fr.length})</summary>${fr.map(([n,f])=>`<div class="qs" style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin:6px 0"><span>+${n.replace(/^[A-Z]+:/,'')} · ${PLN[f.pl]||f.pl} · ${fmtD(f.t)}${f.rt?' · <b style="color:#ff8f8f">возврат '+fmtD(f.rt)+'</b>':''}</span><button class="btn sm${f.rt?'':' red'}" style="width:auto" data-rref="${n}">${f.rt?'Отменить':'Возврат'}</button></div>`).join('')}</details>`:''}
-      ${(RF.h[c]||[]).length?`<div class="qs">Выплаты: ${(RF.h[c]).slice(-6).map(x=>fmtD(x[0])+' — '+x[1]+' ₽').join(', ')}</div>`:''}</div>`; }).join('');
-  h += '<div class="mut" style="font-size:12px;margin:8px 0">Начисляется разом, когда друг оплатил: 50 ₽ за месяц, 300 ₽ за полгода, 600 ₽ за год. Отметь «Возврат», если друг вернул деньги: сумма за него снимется. У человека в приложении всё обновится примерно через 5 минут.</div><button class="btn sm" onclick="closePop()">Закрыть</button>';
+      <div class="qs">Номер подписки: <b>+${u.ph}</b><br>Привёл: ${r.cnt} · получил дней: <b>${r.d}</b></div>
+      ${fr.length?`<details style="margin-top:6px"><summary class="mut">Друзья (${fr.length})</summary>${fr.map(([n,f])=>`<div class="qs" style="margin:6px 0">+${n.replace(/^[A-Z]+:/,'')} · ${PLN[f.pl]||f.pl} · ${fmtD(f.t)} · +${f.d||0} дн.</div>`).join('')}</details>`:''}</div>`; }).join('');
+  h += '<div class="mut" style="font-size:12px;margin:8px 0">Друг оплатил по ссылке — робот сам добавляет тому, кто привёл: 15 дней за месяц, 45 дней за полгода, 3 месяца за год. Другу: +7 дней / +1 месяц / +2 месяца.</div><button class="btn sm" onclick="closePop()">Закрыть</button>';
   $('#pop').innerHTML = h;
 }
-async function saveRef(fn, okText){
-  try{ const s = await ghGet('ref.json', DATA); RF = s.data || {}; RFsha = s.sha; ['u','f','p','h'].forEach(k=>RF[k]=RF[k]||{});
-    fn(); RFsha = await ghPut('ref.json', RF, RFsha, DATA); drawRef(); toast(okText); }
-  catch(e){ toast('✗ '+errText(e).replace(/<[^>]+>/g,'')); }
-}
-$('#pop').addEventListener('click', e=>{
-  const pay = e.target.closest('[data-rpay]'), rf = e.target.closest('[data-rref]');
-  if (pay){ const c = pay.dataset.rpay, d = refSum(c).due, u = RF.u[c];
-    ask('Перевёл деньги?', `${d} ₽ на +${u.ph}${u.nm?' ('+u.nm.replace(/</g,'')+')':''}. Сумма уйдёт в «выплачено».`, 'Да, перевёл', 'gold',
-      ()=>{ popup('<div class="mut">Записываю…</div>'); saveRef(()=>{ const dd = refSum(c).due; RF.p[c]=(RF.p[c]||0)+dd; (RF.h[c]=RF.h[c]||[]).push([Date.now(), dd]); }, '✓ Выплата записана'); }); }
-  if (rf){ const n = rf.dataset.rref; saveRef(()=>{ const f = RF.f[n]; if (!f) return; if (f.rt) delete f.rt; else f.rt = Date.now(); }, '✓ Записано'); }
-});
 $('#refTile').onclick = openRef;
 
 /* ---------- boot ---------- */
