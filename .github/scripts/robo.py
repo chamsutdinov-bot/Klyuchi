@@ -13,6 +13,13 @@ PRICE = {'m': 390, 'h': 1990, 'y': 2990, 'f': 1990}
 ALPH = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ'
 STATE = '.github/robo-state.json'
 NOW = int(time.time()*1000)
+# 07.12.2026: «Приведи друга». Тому, кто привёл, 50 ₽ за каждый оплаченный и прошедший месяц друга; другу бонусные дни
+RURL = 'https://ntfy.sh/ugr-3232c5bbe1d887ed'   # заявки на участие из приложения {c, ph, pp, nm, a}
+REF_API = 'https://api.github.com/repos/chamsutdinov-bot/klyuchi-data/contents/ref.json'
+BONUS = {'m': 7*DAY, 'h': 30*DAY, 'y': 60*DAY}
+MON = {'m': 1, 'h': 6, 'y': 12}
+PAYM = 50
+M30 = 30*DAY
 
 def get(url, headers=None):
     req = urllib.request.Request(url, headers=headers or {})
@@ -65,6 +72,41 @@ def gh_put_buyers(d, s):
     req = urllib.request.Request(DATA_API, data=body, method='PUT', headers={'Authorization': 'Bearer '+KD, 'Accept': 'application/vnd.github+json'})
     with urllib.request.urlopen(req, timeout=30) as r: return json.loads(r.read())['content']['sha']
 
+def gh_get(url, default):
+    try: t = json.loads(get(url+'?t=%d' % NOW, {'Authorization': 'Bearer '+KD, 'Accept': 'application/vnd.github+json'}))
+    except urllib.error.HTTPError as e:
+        if e.code == 404: return default, None
+        raise
+    return json.loads(base64.b64decode(t['content']).decode('utf-8')), t['sha']
+
+def gh_put(url, d, s, msg):
+    b = {'message': msg, 'content': base64.b64encode(json.dumps(d, ensure_ascii=False, separators=(',', ':')).encode()).decode()}
+    if s: b['sha'] = s
+    req = urllib.request.Request(url, data=json.dumps(b).encode(), method='PUT', headers={'Authorization': 'Bearer '+KD, 'Accept': 'application/vnd.github+json'})
+    with urllib.request.urlopen(req, timeout=30) as r: return json.loads(r.read())['content']['sha']
+
+def ref_code(num): return 'U' + sha('UGR|' + num)[:7].upper()
+
+def ref_new():
+    return {'u': {}, 'f': {}, 'p': {}, 'h': {}}
+
+def year_ok(B, num):
+    # участвовать может только тот, у кого активна годовая подписка (Men или Woman) на этот номер
+    for key in (num, 'UW:'+num):
+        r = B.get(key)
+        if r and r.get('u', 0) > NOW and (r.get('pl') == 'y' or (not r.get('pl') and r['u']-r.get('t', NOW) > 200*DAY)): return True
+    return False
+
+def ref_sum(R, code):
+    acc = act = cnt = 0
+    for f in R['f'].values():
+        if f.get('c') != code: continue
+        cnt += 1; end = f.get('rt') or NOW
+        acc += PAYM*min(int((end-f['t'])//M30), f['n'])
+        if not f.get('rt') and f['t']+f['n']*M30 > NOW: act += 1
+    paid = R['p'].get(code, 0)
+    return {'f': cnt, 'a': act, 'acc': acc, 'paid': paid, 'due': max(0, acc-paid)}
+
 def op_state(inv):
     sig = hashlib.md5(f'{LOGIN}:{inv}:{P2}'.encode()).hexdigest()
     x = get(f'https://auth.robokassa.ru/Merchant/WebService/Service.asmx/OpStateExt?MerchantLogin={LOGIN}&InvoiceID={inv}&Signature={sig}')
@@ -73,7 +115,7 @@ def op_state(inv):
     out = re.search(r'<OutSum>([\d.,]+)</OutSum>', x)
     return (int(rc.group(1)) if rc else -1, int(st.group(1)) if st else -1, float(out.group(1).replace(',', '.')) if out else 0.0)
 
-def activate(B, m, k):
+def activate(B, m, k, R=None, ops=None):
     num = re.sub(r'\D', '', str(m['ph']))
     app = k['app']; pl = 'f' if app == 'UP' else (m.get('pl') if m.get('pl') in ('m', 'h', 'y') else 'h')
     T = TERMS[pl]; key = num if app == 'UG' else f'{app}:{num}'
@@ -82,10 +124,17 @@ def activate(B, m, k):
     for n, r in B.items():
         if r.get('k') == k['key'] and n != key: return 'other-owner'
     rec = B.get(key)
+    rc = str(m.get('rf') or '').upper()
+    if R is not None and app in ('UG', 'UW') and pl in MON:
+        if not rec and rc in R['u'] and year_ok(B, R['u'][rc].get('ph', '')) and R['u'][rc].get('ph') != num and not any(x.get('ph') == num for x in R['u'].values()):
+            T += BONUS[pl]   # новый клиент по ссылке друга: бонусные дни
+            ops.append(('fn', key, {'c': rc, 'pl': pl, 't': NOW, 'n': MON[pl]}))
+        elif rec and key in R['f'] and not R['f'][key].get('rt'):
+            ops.append(('fa', key, MON[pl]))   # друг продлил — ещё месяцы для начислений
     if not rec:
-        u = NOW+T; B[key] = {'k': k['key'], 'u': u, 't': NOW}; bump(app)
+        u = NOW+T; B[key] = {'k': k['key'], 'u': u, 't': NOW, 'pl': pl}; bump(app)
     elif rec.get('k') == k['key']:
-        u = max(NOW, rec.get('u', 0))+T; rec['u'] = u
+        u = max(NOW, rec.get('u', 0))+T; rec['u'] = u; rec['pl'] = pl
     else:
         u = max(NOW, rec.get('u', 0))+T
         old = parse_key(rec.get('k'))
@@ -95,7 +144,7 @@ def activate(B, m, k):
             O['a'].pop(oid, None)
             if oid not in O['m']: O['m'].append(oid)
             if op != path: wj(op, O)
-        rec.setdefault('old', []).append(rec.get('k')); rec['k'] = k['key']; rec['u'] = u
+        rec.setdefault('old', []).append(rec.get('k')); rec['k'] = k['key']; rec['u'] = u; rec['pl'] = pl
     S['a'][sid] = u; S['m'] = [x for x in S['m'] if x != sid]; wj(path, S)
     set_phone(app, num, u)
     return 'ok'
@@ -135,12 +184,50 @@ def visits(state):
     if n: wj('list/visits.json', V)
     print('посещений новых:', n)
 
+def apply_ops(R, ops):
+    for op in ops:
+        if op[0] == 'u': R['u'][op[1]] = op[2]
+        elif op[0] == 'fn': R['f'][op[1]] = op[2]
+        elif op[0] == 'fa' and op[1] in R['f']: R['f'][op[1]]['n'] += op[2]
+
+def refs_reg(B, R, state, ops):
+    # заявки на участие: код = от номера покупки, проверяем годовую подписку
+    last = state.get('rt', 0)
+    try: tx = get(RURL+'/json?poll=1&since=24h')
+    except Exception: print('приведи друга: нет ответа'); return
+    n = 0
+    for line in tx.splitlines():
+        try:
+            e = json.loads(line); tm = int(e.get('time', 0))
+            if tm <= last: continue
+            m = json.loads(e.get('message') or '{}')
+        except Exception: continue
+        state['rt'] = max(state.get('rt', 0), tm)
+        num = re.sub(r'\D', '', str(m.get('ph', '')))[:15]; pp = re.sub(r'\D', '', str(m.get('pp', '')))[:15]
+        if len(num) < 10 or str(m.get('c', '')).upper() != ref_code(num): continue
+        old = R['u'].get(m['c'].upper(), {})
+        rec = {'ph': num, 'pp': pp or num, 'nm': str(m.get('nm', ''))[:40], 't': old.get('t', NOW)}
+        ops.append(('u', m['c'].upper(), rec)); n += 1
+    print('приведи друга, заявок:', n)
+
+def refs_pub(B, R):
+    # публичные файлы личного кабинета: только цифры, без номеров
+    for code, u in R['u'].items():
+        d = ref_sum(R, code); d['ok'] = 1 if year_ok(B, u.get('ph', '')) else 0; d['h'] = R['h'].get(code, [])[-24:]
+        path = 'list/ref/%s.json' % sha('UGRP|'+code)[:16]
+        if rj(path, None) != d: wj(path, d)
+
 def main():
     state = rj(STATE, {'done': {}}); done = state.setdefault('done', {})
     visits(state); wj(STATE, state)
     if not P2 or not KD:
         print('нет секретов ROBO_PASS2 / KD_TOKEN'); return
     for i in [i for i, t in done.items() if NOW-t > 60*DAY]: del done[i]
+    B, Bs = gh_buyers(); B0 = json.dumps(B, sort_keys=True)
+    R, Rs = gh_get(REF_API, ref_new())
+    for k in ref_new(): R.setdefault(k, {})
+    ops = []
+    refs_reg(B, R, state, ops); apply_ops(R, ops); n0 = len(ops)
     tx = get(QURL+'/json?poll=1&since=24h')
     reqs = {}
     for line in tx.splitlines():
@@ -149,8 +236,7 @@ def main():
         except Exception: continue
         inv = str(m.get('inv') or '')
         if inv.isdigit() and m.get('k') and m.get('ph') and inv not in done: reqs[inv] = m
-    if not reqs: print('заявок нет'); return
-    B = Bs = None; n = 0
+    if not reqs: print('заявок нет')
     for inv, m in sorted(reqs.items()):
         try: rc, st, out = op_state(inv)
         except Exception as e: print('robokassa: нет ответа'); continue
@@ -159,10 +245,18 @@ def main():
         pl = 'f' if k and k['app'] == 'UP' else m.get('pl', 'h')
         if not k or out + 0.01 < PRICE.get(pl, 1990):
             done[inv] = NOW; print('платёж', inv, 'не подходит'); continue
-        if B is None: B, Bs = gh_buyers()
-        r = activate(B, m, k); done[inv] = NOW; n += 1
+        nb = len(ops); r = activate(B, m, k, R, ops); apply_ops(R, ops[nb:]); done[inv] = NOW
         print('платёж', inv, '→', r)
-    if B is not None and n: gh_put_buyers(B, Bs)
+    if json.dumps(B, sort_keys=True) != B0: gh_put_buyers(B, Bs)
+    if ops:
+        for t in range(3):
+            try: gh_put(REF_API, R, Rs, 'Приведи друга'); break
+            except urllib.error.HTTPError as e:
+                if e.code not in (409, 422) or t == 2: raise
+                R, Rs = gh_get(REF_API, ref_new())   # владелец в «Ключах» поменял данные — берём свежие и повторяем
+                for k in ref_new(): R.setdefault(k, {})
+                apply_ops(R, ops)
+    refs_pub(B, R)
     wj(STATE, state)
 
 main()
