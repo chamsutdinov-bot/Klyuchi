@@ -199,6 +199,31 @@ def visits(state):
     if n: wj('list/visits.json', V)
     print('посещений новых:', n)
 
+QVURL = 'https://ntfy.sh/qrv-2078d9574d426166'   # 10.12.2026: Коран — открытия {v: id устройства, i: 1 если с иконки}
+
+def quran_visits(state):
+    # Коран: сколько разных людей открывали (u) и сколько открыли с иконки на экране — установили (ic)
+    last = state.get('qt', 0)
+    try: tx = get(QVURL+'/json?poll=1&since=12h')
+    except Exception: print('коран: нет ответа'); return
+    Q = rj('list/quran.json', {'all': 0, 'u': 0, 'ic': 0, 'ids': [], 'inst': []})
+    n = 0
+    for line in tx.splitlines():
+        try:
+            e = json.loads(line); tm = int(e.get('time', 0))
+            if tm <= last: continue
+            m = json.loads(e.get('message') or '{}'); vid = str(m.get('v', ''))[:24]
+            inst = 1 if m.get('i') else 0
+        except Exception: continue
+        state['qt'] = max(state.get('qt', 0), tm)
+        if not vid: continue
+        Q['all'] += 1; n += 1
+        h = hashlib.sha256(vid.encode()).hexdigest()[:10]
+        if h not in Q['ids']: Q['ids'].append(h); Q['u'] = len(Q['ids'])
+        if inst and h not in Q['inst']: Q['inst'].append(h); Q['ic'] = len(Q['inst'])
+    if n: wj('list/quran.json', Q)
+    print('коран, открытий новых:', n)
+
 def apply_ops(R, ops):
     for op in ops:
         if op[0] == 'u': R['u'][op[1]] = op[2]
@@ -276,7 +301,7 @@ def refs_pub(B, R):
 
 def main():
     state = rj(STATE, {'done': {}}); done = state.setdefault('done', {})
-    visits(state); wj(STATE, state)
+    visits(state); quran_visits(state); wj(STATE, state)
     if not P2 or not KD:
         print('нет секретов ROBO_PASS2 / KD_TOKEN'); return
     for i in [i for i, t in done.items() if NOW-t > 60*DAY]: del done[i]
