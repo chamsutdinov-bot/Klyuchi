@@ -150,9 +150,16 @@ input:focus{border-color:#d4566e}
 #ptr{background:#1a1a1f;border-color:#2a2a31;color:#d4566e}
 .rfi{width:40px;height:40px;margin:-6px 2px -6px 0;object-fit:contain;vertical-align:middle}.rfi.sm{width:28px;height:28px;margin:-4px 2px 0 0} .qrc{position:relative;width:34px;height:34px;margin-left:10px;padding:0;border-radius:50%;border:1px solid #2a2a31;background:#141418;flex:none;cursor:pointer}.qrc img{width:100%;height:100%;border-radius:50%;object-fit:cover;display:block}.qrc b{position:absolute;top:-7px;right:-10px;min-width:20px;height:20px;padding:0 5px;box-sizing:border-box;border-radius:10px;background:#aa3a50;border:2px solid #0a0a0c;color:#fff;font:italic 800 11px/16px -apple-system,system-ui,sans-serif;text-align:center;text-transform:none}
 .ulogo{display:flex;justify-content:center;padding:28px 0 8px}.ulogo img{width:min(46vw,200px);height:auto;opacity:.95}
+
+.vg,.vc{display:none}body[data-v=gym] .vh,body[data-v=card] .vh{display:none}body[data-v=gym] .vg{display:block}body[data-v=card] .vc{display:block}body[data-v=gym] .btn.vg{display:flex}body[data-v=gym] .ulogo.vg{display:flex}body[data-v=gym] .vb.vg,body[data-v=card] .vb.vc{display:flex}
+.hz{display:flex;align-items:center;justify-content:center;aspect-ratio:1/1;padding:18%;border-radius:24px;border:1px solid #232329;background:#141418;cursor:pointer}.hz:active{border-color:#aa3a50}
+.hzl{width:100%;height:auto;object-fit:contain}
+.vb{display:none;align-items:center;gap:10px;font:italic 800 20px/1 -apple-system,system-ui,sans-serif}.bk{background:#1a1a1f;border:1px solid #2a2a31;color:#d4566e;border-radius:12px;padding:9px 12px;font:italic 800 14px/1 -apple-system,system-ui,sans-serif;cursor:pointer}
+.useg{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:0 0 10px}.useg .btn{padding:9px 0;font-size:13px}
+main:has(.hz){grid-template-columns:1fr 1fr}body:not([data-v=home]) main{grid-template-columns:1fr}@media (min-width:700px){body:not([data-v=home]) main{grid-template-columns:1fr 1fr}.hz{aspect-ratio:auto;height:300px}}
 </style>
 </head>
-<body>
+<body data-v="home">
 <div class="top">
   <div class="brand">🔑 <span>Ключи</span><button class="qrc" id="qrC" aria-label="Коран — сколько установили"><img src="quran-icon.png?v=1" alt=""><b id="qrN">—</b></button></div><!-- 10.12.2026: кружок Корана — сколько человек открыли с экрана (установили) -->
   <div class="gh" id="ghState">GitHub не подключён</div>
@@ -161,7 +168,14 @@ input:focus{border-color:#d4566e}
 <div id="ptr">↻</div>
 
 <main>
-  <div class="card span2 statsCard">
+  <!-- 11.12.2026: главный экран — 2 раздела: Universal Gym и UG Card -->
+  <button class="hz vh" id="hGym" aria-label="Universal Gym"><img src="ug-logo.png?v=1" alt="Universal Gym" class="hzl"></button>
+  <button class="hz vh" id="hCard" aria-label="UG Card"><img src="ugcard-logo.png?v=1" alt="UG Card" class="hzl"></button>
+  <div class="vb span2 vg"><button class="bk" data-home>‹ Главная</button><b>Universal Gym</b></div>
+  <div class="vb span2 vc"><button class="bk" data-home>‹ Главная</button><b>UG Card</b></div>
+  <div class="card span2 vc" id="ucBox"><div class="mut">Загружаю…</div></div>
+
+  <div class="card span2 statsCard vg">
     <div class="stats">
       <div class="stat g" style="grid-column:1/-1"><div id="sAct">—</div><small>активировано</small></div>
       <div style="grid-column:1/-1;display:grid;grid-template-columns:repeat(3,1fr);gap:8px">
@@ -193,17 +207,17 @@ input:focus{border-color:#d4566e}
     <button class="btn red" id="bBlk">⛔ Заблокировать</button>
     <div class="msg" id="mBlk"></div>
   </div>
-  <button class="btn green span2" id="actTile">🔑 Активировать ключ</button>
-  <button class="btn span2" id="refTile"><img src="ref-icon.png?v=3" class="rfi" alt=""> Приведи друга</button>
-  <button class="btn span2" id="blogTile">Блогеры</button><!-- 07.12.2026: блогеры — добавить, кому сколько перевести --><!-- 07.12.2026: кто сколько привёл и кому сколько перевести -->
-  <div class="span2 ulogo"><img src="ug-logo.png?v=1" alt="Universal Gym"></div><!-- 30.11.2026: логотип UG внизу -->
+  <button class="btn green span2 vg" id="actTile">🔑 Активировать ключ</button>
+  <button class="btn span2 vg" id="refTile"><img src="ref-icon.png?v=3" class="rfi" alt=""> Приведи друга</button>
+  <button class="btn span2 vg" id="blogTile">Блогеры</button><!-- 07.12.2026: блогеры — добавить, кому сколько перевести --><!-- 07.12.2026: кто сколько привёл и кому сколько перевести -->
+  <div class="span2 ulogo vg"><img src="ug-logo.png?v=1" alt="Universal Gym"></div><!-- 30.11.2026: логотип UG внизу -->
 </main>
 
 <div class="ov" id="ov"><div class="pop" id="pop"></div></div>
 <div id="toast"></div>
 
 <script>
-const APP_VER = '45';
+const APP_VER = '46';
 const OWNER = 'chamsutdinov-bot', REPO = 'klyuchi';
 const LS = 'klyuchi.v3';
 const ALPH = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
@@ -661,5 +675,45 @@ $('#blogTile').onclick = openBlog;
 /* ---------- boot ---------- */
 ghOk(false); loadStats(); checkUpdate(); loadQ();
 </script>
+<script>{
+/* 11.12.2026: главный экран — Universal Gym / UG Card */
+const UC_API='https://ugcard-api.chamsutdinov.workers.dev';
+const TN={std:'Подписки',trav:'Путешествие',prem:'Gold',plast:'VIP'};
+let ucP='today';
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const rub=n=>Math.round(n||0).toLocaleString('ru-RU')+' ₽';
+function ucPw(){try{return localStorage.getItem('ugcPw')||''}catch(e){return ''}}
+function go(v){document.body.dataset.v=v;try{sessionStorage.setItem('klV',v)}catch(e){};scrollTo(0,0);if(v==='card')ucLoad();}
+document.getElementById('hGym').onclick=()=>go('gym');
+document.getElementById('hCard').onclick=()=>go('card');
+document.querySelectorAll('[data-home]').forEach(b=>b.onclick=()=>go('home'));
+function ucLogin(err){
+  document.getElementById('ucBox').innerHTML='<div class="k mut" style="margin-bottom:8px">Пароль админки UG Card (один раз)</div><input type="password" id="ucPwI" autocomplete="current-password"><button class="btn gold" id="ucGo" style="margin-top:8px">Войти</button>'+(err?'<div class="msg m-err" style="display:block">'+esc(err)+'</div>':'');
+  document.getElementById('ucGo').onclick=()=>{const p=document.getElementById('ucPwI').value.trim();if(!p)return;try{localStorage.setItem('ugcPw',p)}catch(e){};ucLoad();};
+}
+async function api(path){const r=await fetch(UC_API+path,{headers:{'Authorization':'Admin '+ucPw()}});if(r.status===401)throw new Error('auth');if(!r.ok)throw new Error('net');return r.json();}
+async function ucLoad(){
+  const box=document.getElementById('ucBox');
+  if(!ucPw())return ucLogin();
+  try{
+    const [s,u]=await Promise.all([api('/api/admin/stats?p='+ucP),api('/api/admin/users')]);
+    const seg=[['today','Сегодня'],['week','Неделя'],['month','Месяц'],['all','Всё']].map(([k,t])=>'<button class="btn sm'+(k===ucP?' gold':'')+'" data-p="'+k+'">'+t+'</button>').join('');
+    const bt=Object.keys(TN).map(k=>{const r=(s.cards.by_tariff||[]).find(x=>x.tariff===k);return TN[k]+' '+(r?r.n:0)}).join(' · ');
+    const list=(u.users||[]).slice(0,30).map(x=>'<div class="qi"><div class="qh"><span>'+esc(x.phone)+'</span><span>'+(x.cards?x.cards+' карт.':'без карты')+'</span></div><div class="mut" style="font-size:13px">пополнено '+rub(x.top_rub)+' · '+new Date(x.created_at).toLocaleDateString('ru-RU')+'</div></div>').join('')||'<div class="mut">Пока нет клиентов</div>';
+    box.innerHTML='<div class="useg">'+seg+'</div>'
+     +'<div class="stat g" style="margin-bottom:8px"><div>'+rub(s.earn_total)+'</div><small>мой заработок</small></div>'
+     +'<div class="stats" style="grid-template-columns:1fr 1fr;margin-bottom:8px"><div class="stat"><div>'+rub(s.cards.earn)+'</div><small>с выпуска карт</small></div><div class="stat"><div>'+rub(s.topups.earn)+'</div><small>с пополнений</small></div></div>'
+     +'<div class="stats" style="grid-template-columns:repeat(3,1fr);margin-bottom:10px"><div class="stat"><div>'+s.cards.count+'</div><small>карт выпущено</small></div><div class="stat"><div>'+s.topups.count+'</div><small>пополнений</small></div><div class="stat"><div>'+s.users_new+'</div><small>новых клиентов</small></div></div>'
+     +'<div class="mut" style="font-size:12px;margin:0 0 6px">'+bt+'</div>'
+     +'<div class="k mut" style="margin:10px 0 4px">Клиенты · всего '+s.users_total+'</div>'+list;
+    box.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{ucP=b.dataset.p;ucLoad();});
+  }catch(e){
+    if(e.message==='auth'){try{localStorage.removeItem('ugcPw')}catch(_){};ucLogin('Неверный пароль');}
+    else box.innerHTML='<div class="mut">Нет связи с сервером UG Card. Потяните вниз, чтобы обновить.</div>';
+  }
+}
+let v0='home';try{v0=sessionStorage.getItem('klV')||'home'}catch(e){}
+go(v0);
+}</script>
 </body>
 </html>
