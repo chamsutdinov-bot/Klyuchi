@@ -161,7 +161,7 @@ main:has(.hz){grid-template-columns:1fr 1fr}body:not([data-v=home]) main{grid-te
 </head>
 <body data-v="home">
 <div class="top">
-  <div class="brand">🔑 <span>Ключи</span><button class="qrc" id="qrC" aria-label="Коран — сколько установили"><img src="quran-icon.png?v=1" alt=""><b id="qrN">—</b></button></div><!-- 10.12.2026: кружок Корана — сколько человек открыли с экрана (установили) -->
+  <div class="brand"><!-- 11.12.2026: «🔑 Ключи» скрыто по просьбе владельца --><button class="qrc" id="qrC" style="margin-left:0" aria-label="Коран — сколько установили"><img src="quran-icon.png?v=1" alt=""><b id="qrN">—</b></button></div><!-- 10.12.2026: кружок Корана — сколько человек открыли с экрана (установили) -->
   <div class="gh" id="ghState">GitHub не подключён</div>
   <button class="icon-btn" id="bSet" aria-label="Настройки">⚙︎</button>
 </div>
@@ -171,8 +171,6 @@ main:has(.hz){grid-template-columns:1fr 1fr}body:not([data-v=home]) main{grid-te
   <!-- 11.12.2026: главный экран — 2 раздела: Universal Gym и UG Card -->
   <button class="hz vh" id="hGym" aria-label="Universal Gym"><img src="ug-logo.png?v=1" alt="Universal Gym" class="hzl"></button>
   <button class="hz vh" id="hCard" aria-label="UG Card"><img src="ugcard-logo.png?v=1" alt="UG Card" class="hzl"></button>
-  <div class="vb span2 vg"><button class="bk" data-home>‹ Главная</button><b>Universal Gym</b></div>
-  <div class="vb span2 vc"><button class="bk" data-home>‹ Главная</button><b>UG Card</b></div>
   <div class="card span2 vc" id="ucBox"><div class="mut">Загружаю…</div></div>
 
   <div class="card span2 statsCard vg">
@@ -217,7 +215,7 @@ main:has(.hz){grid-template-columns:1fr 1fr}body:not([data-v=home]) main{grid-te
 <div id="toast"></div>
 
 <script>
-const APP_VER = '48';
+const APP_VER = '49';
 const OWNER = 'chamsutdinov-bot', REPO = 'klyuchi';
 const LS = 'klyuchi.v3';
 const ALPH = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
@@ -686,7 +684,6 @@ function ucPw(){try{return localStorage.getItem('ugcPw')||''}catch(e){return ''}
 function go(v){document.body.dataset.v=v;try{sessionStorage.setItem('klV',v)}catch(e){};scrollTo(0,0);if(v==='card')ucLoad();}
 document.getElementById('hGym').onclick=()=>go('gym');
 document.getElementById('hCard').onclick=()=>go('card');
-document.querySelectorAll('[data-home]').forEach(b=>b.onclick=()=>go('home'));
 function ucLogin(err){
   document.getElementById('ucBox').innerHTML='<div class="k mut" style="margin-bottom:8px">Пароль админки UG Card (один раз)</div><input type="password" id="ucPwI" autocomplete="current-password"><button class="btn gold" id="ucGo" style="margin-top:8px">Войти</button>'+(err?'<div class="msg m-err" style="display:block">'+esc(err)+'</div>':'');
   document.getElementById('ucGo').onclick=()=>{const p=document.getElementById('ucPwI').value.trim();if(!p)return;try{localStorage.setItem('ugcPw',p)}catch(e){};ucLoad();};
@@ -712,10 +709,18 @@ async function ucLoad(){
     else box.innerHTML='<div class="mut">Нет связи с сервером UG Card. Потяните вниз, чтобы обновить.</div>';
   }
 }
-/* 11.12.2026: свайп вправо (с левой стороны) — на главную */
-let sx=null,sy=0;
-document.addEventListener('touchstart',e=>{const t=e.touches[0];if(e.touches.length!==1||document.body.dataset.v==='home'||document.querySelector('.ov.on')||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)){sx=null;return}sx=t.clientX;sy=t.clientY;},{passive:true});
-document.addEventListener('touchend',e=>{if(sx===null)return;const t=e.changedTouches[0],dx=t.clientX-sx,dy=Math.abs(t.clientY-sy);sx=null;if(dx>70&&dy<dx*0.6)go('home');},{passive:true});
+/* 11.12.2026: свайп вправо — на главную, экран едет за пальцем */
+const M=document.querySelector('main');let sx=null,sy=0,dx=0,lock=0;
+const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+document.addEventListener('touchstart',e=>{if(e.touches.length!==1||document.body.dataset.v==='home'||document.querySelector('.ov.on')||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)){sx=null;return}const t=e.touches[0];sx=t.clientX;sy=t.clientY;dx=0;lock=0;},{passive:true});
+document.addEventListener('touchmove',e=>{if(sx===null)return;const t=e.touches[0],x=t.clientX-sx,y=t.clientY-sy;
+  if(!lock){if(Math.abs(x)<8&&Math.abs(y)<8)return;lock=(x>0&&Math.abs(x)>Math.abs(y))?1:-1;if(lock===1)M.style.transition='none';}
+  if(lock!==1)return;e.preventDefault();dx=Math.max(0,x);M.style.transform='translateX('+dx+'px)';M.style.opacity=String(1-Math.min(dx/innerWidth,1)*0.5);},{passive:false});
+function swEnd(){if(sx===null)return;sx=null;if(lock!==1)return;lock=0;
+  const out=dx>Math.min(110,innerWidth*0.28);M.style.transition=RM?'none':'transform .22s ease,opacity .22s ease';
+  if(out){M.style.transform='translateX('+innerWidth+'px)';M.style.opacity='0';setTimeout(()=>{M.style.transition='none';M.style.transform='translateX(-24px)';M.style.opacity='0';go('home');requestAnimationFrame(()=>requestAnimationFrame(()=>{M.style.transition=RM?'none':'transform .22s ease,opacity .22s ease';M.style.transform='';M.style.opacity='';setTimeout(()=>{M.style.transition='';},260);}));},RM?0:220);}
+  else{M.style.transform='';M.style.opacity='';setTimeout(()=>{M.style.transition='';},260);}}
+document.addEventListener('touchend',swEnd,{passive:true});document.addEventListener('touchcancel',swEnd,{passive:true});
 let v0='home';try{v0=sessionStorage.getItem('klV')||'home'}catch(e){}
 go(v0);
 }</script>
