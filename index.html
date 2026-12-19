@@ -706,15 +706,17 @@ async function ucLoad(){
   const box=document.getElementById('ucBox');
   if(!ucPw())return ucLogin();
   try{
-    const [s,u]=await Promise.all([api('/api/admin/stats?p='+ucP),api('/api/admin/users')]);
+    const [s,u,au]=await Promise.all([api('/api/admin/stats?p='+ucP),api('/api/admin/users'),api('/api/admin/aura').catch(()=>null)]); /* 19.12.2026: баланс Aura и плата за операции */
+    const usd=n=>'$'+(Math.round((Number(n)||0)*100)/100).toLocaleString('ru-RU');
+    const aBox=au&&au.ok?'<div class="stats" style="grid-template-columns:1fr 1fr;margin-bottom:8px"><div class="stat"><div>'+usd(au.balance&&au.balance.platform)+'</div><small>баланс Aura'+(au.test?' · тест':'')+'</small></div><div class="stat"><div>'+usd(au.op_fees&&au.op_fees.held_usd)+'</div><small>плата за операции · ждёт '+usd(au.op_fees&&au.op_fees.owed_usd)+'</small></div></div>':'<div class="mut" style="font-size:12px;margin:0 0 8px">Баланс Aura сейчас недоступен</div>';
     const seg=[['today','Сегодня'],['week','Неделя'],['month','Месяц'],['all','Всё']].map(([k,t])=>'<button class="btn sm'+(k===ucP?' gold':'')+'" data-p="'+k+'">'+t+'</button>').join('');
     const bt=Object.keys(TN).map(k=>{const r=(s.cards.by_tariff||[]).find(x=>x.tariff===k);return TN[k]+' '+(r?r.n:0)}).join(' · ');
     const list=(u.users||[]).slice(0,30).map(x=>'<div class="qi"><div class="qh"><span>'+esc(x.phone)+'</span><span>'+(x.cards?x.cards+' карт.':'без карты')+'</span></div><div class="mut" style="font-size:13px">пополнено '+rub(x.top_rub)+' · '+new Date(x.created_at).toLocaleDateString('ru-RU')+'</div></div>').join('')||'<div class="mut">Пока нет клиентов</div>';
-    box.innerHTML='<div class="useg">'+seg+'</div>'
+    box.innerHTML=(au&&au.test?'<div class="mut" style="font-size:12px;margin:0 0 6px">Тестовый режим Aura — суммы не настоящие</div>':'')+'<div class="useg">'+seg+'</div>'
      +'<div class="stat g" style="margin-bottom:8px"><div>'+rub(s.earn_total)+'</div><small>мой заработок</small></div>'
      +'<div class="stats" style="grid-template-columns:1fr 1fr;margin-bottom:8px"><div class="stat"><div>'+rub(s.cards.earn)+'</div><small>с выпуска карт</small></div><div class="stat"><div>'+rub(s.topups.earn)+'</div><small>с пополнений</small></div></div>'
      +'<div class="stats" style="grid-template-columns:repeat(3,1fr);margin-bottom:10px"><div class="stat"><div>'+s.cards.count+'</div><small>карт выпущено</small></div><div class="stat"><div>'+s.topups.count+'</div><small>пополнений</small></div><div class="stat"><div>'+s.users_new+'</div><small>новых клиентов</small></div></div>'
-     +'<div class="mut" style="font-size:12px;margin:0 0 6px">'+bt+'</div>'
+     +aBox+'<div class="mut" style="font-size:12px;margin:0 0 6px">'+bt+'</div>'
      +'<div class="k mut" style="margin:10px 0 4px">Клиенты · всего '+s.users_total+'</div>'+list;
     box.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{ucP=b.dataset.p;ucLoad();});
   }catch(e){
