@@ -578,7 +578,7 @@ async function loadQ(){
     tx.split('\n').forEach(l=>{ try{ const e=JSON.parse(l), m=JSON.parse(e.message||'{}'); if(m.k && m.ph && (!by[m.k] || by[m.k].t < m.t)) by[m.k]=m; }catch(x){} });
     const all = Object.values(by).sort((a,b)=>a.t-b.t), out = [];
     for (const m of all){
-      if (QSKIP.includes(m.k) || m.t < QFROM) continue;
+      if (QSKIP.includes(m.k) || m.t < QFROM || m.gift) continue;   // 19.12.2026: подарки UG Карты включает робот
       const k = parseKey(m.k); if (k.err) continue;
       try{ const S = await shard(k); if (S.d.a[S.id] || S.d.b.includes(S.id)) continue; }catch(e){}
       out.push(m);
@@ -615,7 +615,7 @@ async function openRef(){
   try{ const s = await ghGet('ref.json', DATA); RF = s.data || {}; ['u','f'].forEach(k=>RF[k]=RF[k]||{}); drawRef(); }
   catch(e){ popup(`<h3><img src="ref-icon.png?v=3" class="rfi sm" alt=""> Приведи друга</h3><div class="mut">${errText(e)}</div><button class="btn sm" onclick="closePop()">Закрыть</button>`); }
 }
-const PLN = { m:'1 месяц', h:'6 месяцев', y:'1 год' };
+const PLN = { m:'1 месяц', h:'6 месяцев', y:'1 год', g:'подарок UG Карты' };
 function drawRef(){
   const codes = Object.keys(RF.u).sort((a,b)=>refSum(b).cnt-refSum(a).cnt);
   let tf=0, td=0; codes.forEach(c=>{ const r=refSum(c); tf+=r.cnt; td+=r.d; });

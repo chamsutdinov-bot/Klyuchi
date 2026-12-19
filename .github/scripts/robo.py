@@ -12,6 +12,7 @@ TERMS = {'m': 30*DAY, 'h': HALF, 'y': 365*DAY, 'f': 100*365*DAY}
 PRICE = {'m': 390, 'h': 1990, 'y': 2990, 'f': 1990}
 ALPH = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ'
 STATE = '.github/robo-state.json'
+UGC_API = 'https://d5davp2fci85npggpfdv.laqt4bj7.apigw.yandexcloud.net'   # 19.12.2026: сервер UG Карты — подарок Universal Gym за карту
 NOW = int(time.time()*1000)
 # 07.12.2026 15:20: «Приведи друга». Тому, кто привёл, — дни к его подписке: 15 / 45 / 90 за друга с месяцем / полгодом / годом; другу бонусные дни
 RURL = 'https://ntfy.sh/ugr-3232c5bbe1d887ed'   # заявки на участие из приложения {c, ph, pp, nm, a}
@@ -126,8 +127,8 @@ def extend(B, num, add):
 
 def activate(B, m, k, R=None, ops=None, BL=None, bops=None):
     num = re.sub(r'\D', '', str(m['ph']))
-    app = k['app']; pl = 'f' if app == 'UP' else (m.get('pl') if m.get('pl') in ('m', 'h', 'y') else 'h')
-    T = TERMS[pl]; key = num if app == 'UG' else f'{app}:{num}'
+    app = k['app']; pl = 'f' if app == 'UP' else ('g' if m.get('pl') == 'g' else (m.get('pl') if m.get('pl') in ('m', 'h', 'y') else 'h'))
+    T = int(m.get('mo', 1)) * 30 * DAY if pl == 'g' else TERMS[pl]; key = num if app == 'UG' else f'{app}:{num}'
     path, sid, S = shard(k)
     if sid in S['b']: return 'blocked'
     for n, r in B.items():
@@ -299,6 +300,27 @@ def refs_pub(B, R):
         path = 'list/ref/%s.json' % sha('UGRP|'+code)[:16]
         if rj(path, None) != d: wj(path, d)
 
+def ugc(path, body):
+    req = urllib.request.Request(UGC_API + path, data=json.dumps(body).encode(), method='POST', headers={'Content-Type': 'application/json'})
+    try:
+        with urllib.request.urlopen(req, timeout=30) as r: return json.loads(r.read())
+    except urllib.error.HTTPError as e:
+        try: return json.loads(e.read())
+        except Exception: return {'ok': False}
+
+def gifts(B, reqs_g, done):
+    # подарок от UG Карты: токен подтверждён клиентом в @ugcard_bot, номер совпадает → подписка на 1/2/3 месяца
+    for tok, m in reqs_g.items():
+        k = parse_key(m.get('k'))
+        if not k or k['app'] not in ('UG', 'UW'): done[tok] = NOW; continue
+        try: st = ugc('/api/ug/gift/status', {'token': tok, 'ph': m.get('ph')})
+        except Exception: print('подарок: сервер UG Карты не ответил'); continue
+        if not st.get('ok') or st.get('status') == 'used' or st.get('phone_ok') is False or st.get('app') != k['app']: done[tok] = NOW; print('подарок: не подходит'); continue
+        if st.get('status') != 'confirmed': continue   # ждём кнопку «Подтвердить» в боте
+        r = activate(B, dict(m, pl='g', mo=int(st.get('months') or 1)), k)
+        if r == 'ok': ugc('/api/ug/gift/used', {'token': tok})
+        done[tok] = NOW; print('подарок →', r)
+
 def main():
     state = rj(STATE, {'done': {}}); done = state.setdefault('done', {})
     visits(state); quran_visits(state); wj(STATE, state)
@@ -314,13 +336,16 @@ def main():
     blog_reg(BL, state, bops); apply_ops(BL, bops)
     refs_reg(B, R, state, ops); apply_ops(R, ops); n0 = len(ops)
     tx = get(QURL+'/json?poll=1&since=24h')
-    reqs = {}
+    reqs = {}; reqs_g = {}
     for line in tx.splitlines():
         try:
             m = json.loads(json.loads(line).get('message') or '{}')
         except Exception: continue
         inv = str(m.get('inv') or '')
+        g = str(m.get('gift') or '')
+        if re.fullmatch(r'[a-f0-9]{32}', g) and m.get('k') and m.get('ph') and g not in done: reqs_g[g] = m; continue
         if inv.isdigit() and m.get('k') and m.get('ph') and inv not in done: reqs[inv] = m
+    gifts(B, reqs_g, done)
     if not reqs: print('заявок нет')
     for inv, m in sorted(reqs.items()):
         try: rc, st, out = op_state(inv)
