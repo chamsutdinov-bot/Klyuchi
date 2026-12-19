@@ -217,7 +217,7 @@ main:has(.hz){grid-template-columns:1fr 1fr}body:not([data-v=home]) main{grid-te
   </div>
   <button class="btn green span2 vg" id="actTile">🔑 Активировать ключ</button>
   <button class="btn span2 vg" id="refTile"><img src="ref-icon.png?v=3" class="rfi" alt=""> Приведи друга</button>
-  <button class="btn span2 vg" id="blogTile">Блогеры</button><!-- 07.12.2026: блогеры — добавить, кому сколько перевести --><!-- 07.12.2026: кто сколько привёл и кому сколько перевести -->
+  <!-- 19.12.2026: плитка «Блогеры» убрана — больше не нужна --><!-- 07.12.2026: кто сколько привёл и кому сколько перевести -->
   <!-- 11.12.2026: логотип UG внизу раздела Universal Gym убран по просьбе владельца -->
 </main>
 
@@ -225,7 +225,7 @@ main:has(.hz){grid-template-columns:1fr 1fr}body:not([data-v=home]) main{grid-te
 <div id="toast"></div>
 
 <script>
-const APP_VER = '51';
+const APP_VER = '52';
 const OWNER = 'chamsutdinov-bot', REPO = 'klyuchi';
 const LS = 'klyuchi.v3';
 const ALPH = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
@@ -680,7 +680,7 @@ $('#pop').addEventListener('click', async e=>{
       ()=>{ popup('<div class="mut">Записываю…</div>'); saveBlog(()=>{ const dd = blSum(c).due; BL.p[c]=(BL.p[c]||0)+dd; (BL.h[c]=BL.h[c]||[]).push([Date.now(), dd]); }, '✓ Выплата записана'); }); }
   if (rf){ const n = rf.dataset.blref; saveBlog(()=>{ const f = BL.f[n]; if (!f) return; if (f.rt) delete f.rt; else f.rt = Date.now(); }, '✓ Записано'); }
 });
-$('#blogTile').onclick = openBlog;
+/* 19.12.2026: «Блогеры» убраны */
 
 
 /* ---------- boot ---------- */
