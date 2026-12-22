@@ -1,15 +1,12 @@
-# Автоактивация оплат Robokassa. Ничего личного в лог не пишет (репозиторий публичный).
+# Робот «Ключей»: подарки UG Карты, посещения, «Приведи друга», блогеры. Робокасса удалена 23.12.2026. Ничего личного в лог не пишет (репозиторий публичный).
 import os, json, time, hashlib, base64, urllib.request, urllib.error, re
 
-LOGIN = 'Jamli'
-P2 = os.environ.get('ROBO_PASS2', '')
 KD = os.environ.get('KD_TOKEN', '')
 QURL = 'https://ntfy.sh/ugq-af43161359a999ea'
 DATA_API = 'https://api.github.com/repos/chamsutdinov-bot/klyuchi-data/contents/buyers.json'
 DAY = 24*60*60*1000
 HALF = 183*DAY
 TERMS = {'m': 30*DAY, 'h': HALF, 'y': 365*DAY, 'f': 100*365*DAY}
-PRICE = {'m': 390, 'h': 1990, 'y': 2990, 'f': 1990}
 ALPH = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ'
 STATE = '.github/robo-state.json'
 UGC_API = 'https://d5davp2fci85npggpfdv.laqt4bj7.apigw.yandexcloud.net'   # 19.12.2026: сервер UG Карты — подарок Universal Gym за карту
@@ -103,14 +100,6 @@ def ref_sum(R, code):
         if f.get('c') != code: continue
         cnt += 1; days += f.get('d', 0)
     return {'f': cnt, 'd': days}
-
-def op_state(inv):
-    sig = hashlib.md5(f'{LOGIN}:{inv}:{P2}'.encode()).hexdigest()
-    x = get(f'https://auth.robokassa.ru/Merchant/WebService/Service.asmx/OpStateExt?MerchantLogin={LOGIN}&InvoiceID={inv}&Signature={sig}')
-    rc = re.search(r'<Result>\s*<Code>(\d+)</Code>', x)
-    st = re.search(r'<State>\s*<Code>(\d+)</Code>', x)
-    out = re.search(r'<OutSum>([\d.,]+)</OutSum>', x)
-    return (int(rc.group(1)) if rc else -1, int(st.group(1)) if st else -1, float(out.group(1).replace(',', '.')) if out else 0.0)
 
 def extend(B, num, add):
     # добавить дни к активной подписке того, кто привёл (Men или Woman)
@@ -324,8 +313,8 @@ def gifts(B, reqs_g, done):
 def main():
     state = rj(STATE, {'done': {}}); done = state.setdefault('done', {})
     visits(state); quran_visits(state); wj(STATE, state)
-    if not P2 or not KD:
-        print('нет секретов ROBO_PASS2 / KD_TOKEN'); return
+    if not KD:
+        print('нет секрета KD_TOKEN'); return
     for i in [i for i, t in done.items() if NOW-t > 60*DAY]: del done[i]
     B, Bs = gh_buyers(); B0 = json.dumps(B, sort_keys=True)
     R, Rs = gh_get(REF_API, ref_new())
@@ -336,27 +325,14 @@ def main():
     blog_reg(BL, state, bops); apply_ops(BL, bops)
     refs_reg(B, R, state, ops); apply_ops(R, ops); n0 = len(ops)
     tx = get(QURL+'/json?poll=1&since=24h')
-    reqs = {}; reqs_g = {}
+    reqs_g = {}
     for line in tx.splitlines():
         try:
             m = json.loads(json.loads(line).get('message') or '{}')
         except Exception: continue
-        inv = str(m.get('inv') or '')
         g = str(m.get('gift') or '')
         if re.fullmatch(r'[a-f0-9]{32}', g) and m.get('k') and m.get('ph') and g not in done: reqs_g[g] = m; continue
-        if inv.isdigit() and m.get('k') and m.get('ph') and inv not in done: reqs[inv] = m
     gifts(B, reqs_g, done)
-    if not reqs: print('заявок нет')
-    for inv, m in sorted(reqs.items()):
-        try: rc, st, out = op_state(inv)
-        except Exception as e: print('robokassa: нет ответа'); continue
-        if rc != 0 or st != 100: continue
-        k = parse_key(m['k'])
-        pl = 'f' if k and k['app'] == 'UP' else m.get('pl', 'h')
-        if not k or out + 0.01 < PRICE.get(pl, 1990):
-            done[inv] = NOW; print('платёж', inv, 'не подходит'); continue
-        nb = len(ops); bb = len(bops); r = activate(B, m, k, R, ops, BL, bops); apply_ops(R, ops[nb:]); apply_ops(BL, bops[bb:]); done[inv] = NOW
-        print('платёж', inv, '→', r)
     if json.dumps(B, sort_keys=True) != B0: gh_put_buyers(B, Bs)
     if ops:
         for t in range(3):
