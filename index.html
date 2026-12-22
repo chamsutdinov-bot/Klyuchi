@@ -225,7 +225,7 @@ main:has(.hz){grid-template-columns:1fr 1fr}body:not([data-v=home]) main{grid-te
 <div id="toast"></div>
 
 <script>
-const APP_VER = '52';
+const APP_VER = '53';
 const OWNER = 'chamsutdinov-bot', REPO = 'klyuchi';
 const LS = 'klyuchi.v3';
 const ALPH = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
@@ -693,13 +693,19 @@ const TN={std:'Подписки',trav:'Путешествие',prem:'Gold',plast
 let ucP='today';
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const rub=n=>Math.round(n||0).toLocaleString('ru-RU')+' ₽';
-function ucPw(){try{return localStorage.getItem('ugcPw')||''}catch(e){return ''}}
+/* 23.12.2026: пароль не храним. Сервер меняет его на временный ключ (12 часов); ключ живёт только в этой вкладке и пропадает, когда приложение закрыли */
+let ucT='';try{localStorage.removeItem('ugcPw');ucT=sessionStorage.getItem('ugcT')||''}catch(e){}
+const ucPw=()=>ucT;
+function ucSet(t){ucT=t;try{t?sessionStorage.setItem('ugcT',t):sessionStorage.removeItem('ugcT')}catch(e){}}
 function go(v){document.body.dataset.v=v;try{sessionStorage.setItem('klV',v)}catch(e){};scrollTo(0,0);if(v==='card')ucLoad();}
 document.getElementById('hGym').onclick=()=>go('gym');
 document.getElementById('hCard').onclick=()=>go('card');
 function ucLogin(err){
-  document.getElementById('ucBox').innerHTML='<div class="k mut" style="margin-bottom:8px">Пароль админки UG Card (один раз)</div><input type="password" id="ucPwI" autocomplete="current-password"><button class="btn gold" id="ucGo" style="margin-top:8px">Войти</button>'+(err?'<div class="msg m-err" style="display:block">'+esc(err)+'</div>':'');
-  document.getElementById('ucGo').onclick=()=>{const p=document.getElementById('ucPwI').value.trim();if(!p)return;try{localStorage.setItem('ugcPw',p)}catch(e){};ucLoad();};
+  document.getElementById('ucBox').innerHTML='<div class="k mut" style="margin-bottom:8px">Пароль админки UG Card</div><input type="password" id="ucPwI" autocomplete="current-password"><button class="btn gold" id="ucGo" style="margin-top:8px">Войти</button>'+(err?'<div class="msg m-err" style="display:block">'+esc(err)+'</div>':'');
+  const go1=async()=>{const p=document.getElementById('ucPwI').value.trim(),b=document.getElementById('ucGo');if(!p||b.disabled)return;b.disabled=true;
+    try{const r=await fetch(UC_API+'/api/admin/login',{method:'POST',headers:{'Authorization':'Admin '+p},body:'{}'});if(r.status===401)return ucLogin('Неверный пароль или слишком много попыток');const j=await r.json();if(!j.token)throw 0;ucSet('t:'+j.token);ucLoad();}
+    catch(e){ucLogin('Нет связи с сервером UG Card');}};
+  document.getElementById('ucGo').onclick=go1;document.getElementById('ucPwI').onkeydown=e=>{if(e.key==='Enter')go1();};
 }
 async function api(path){const r=await fetch(UC_API+path,{headers:{'Authorization':'Admin '+ucPw()}});if(r.status===401)throw new Error('auth');if(!r.ok)throw new Error('net');return r.json();}
 async function ucLoad(){
@@ -720,7 +726,7 @@ async function ucLoad(){
      +'<div class="k mut" style="margin:10px 0 4px">Клиенты · всего '+s.users_total+'</div>'+list;
     box.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{ucP=b.dataset.p;ucLoad();});
   }catch(e){
-    if(e.message==='auth'){try{localStorage.removeItem('ugcPw')}catch(_){};ucLogin('Неверный пароль');}
+    if(e.message==='auth'){ucSet('');ucLogin('Введите пароль ещё раз');}
     else box.innerHTML='<div class="mut">Нет связи с сервером UG Card. Потяните вниз, чтобы обновить.</div>';
   }
 }
